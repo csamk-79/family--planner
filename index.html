@@ -1,1 +1,25 @@
-
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Family Planner</title>
+  <meta name="theme-color" content="#f6f4ef">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply the saved theme before anything draws, to avoid a light/dark flash.
+    try { document.documentElement.dataset.theme = localStorage.getItem('fp-theme') || 'system'; } catch (e) {}
+    function bootFailed() {
+      var b = document.querySelector('.boot');
+      if (b) b.textContent = "The app couldn't load. Check your connection and refresh. If this keeps happening, tell your helper.";
+    }
+  </script>
+</head>
+<body>
+  <div id="app"><div class="boot">Loading…</div></div>
+  <script type="module" src="main.js" onerror="bootFailed()"></script>
+</body>
+</html>
