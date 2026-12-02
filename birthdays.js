@@ -2,7 +2,7 @@
 // Birthdays are NOT copied into the calendar. The calendar and Home work out each
 // birthday's date from this list every time, so editing or deleting one updates
 // everywhere automatically and duplicates are impossible.
-import { sb } from './db.js';
+import { sb, state } from './db.js';
 import { esc, toast } from './ui.js';
 import { pad, parseISO, todayISO, dayDiff, isLeap, MONTH_NAMES } from './recur.js';
 import { openSheet, choose } from './parts.js';
@@ -41,7 +41,7 @@ export function birthdayOccurrences(from, to) {
         out.push({
           kind: 'birthday', birthdayId: b.id, birthday: b, date,
           title: `${b.name}'s birthday`, age: b.birth_year ? y - b.birth_year : null,
-          start_time: null, end_time: null, assignee_ids: [],
+          start_time: null, end_time: null, assignee_ids: b.assignee_ids || [],
         });
       }
     }
@@ -62,6 +62,10 @@ const ui = { tab: 'upcoming' };
 let host = null;
 const rerender = () => { if (host && host.isConnected) renderBirthdays(host); };
 const daysText = (n) => (n === 0 ? 'Today! 🎉' : n === 1 ? 'Tomorrow' : `In ${n} days`);
+const whoChips = (b) => {
+  const list = (b.assignee_ids || []).map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
+  return list.length ? `<span class="who">${list.map((p) => `<span class="mini" style="--c:${esc(p.color)}">${esc(p.emoji)}</span>`).join('')}</span>` : '';
+};
 const dateText = (b) => `${MONTH_NAMES[b.month - 1].slice(0, 3)} ${b.day}`;
 
 export function renderBirthdays(el) {
@@ -78,6 +82,7 @@ export function renderBirthdays(el) {
         <span class="cake">🎂</span>
         <span class="ev-main"><span class="ev-title">${esc(b.name)}</span>
         <span class="ev-sub">${dateText(b)}${next.age ? ` · turns ${next.age}` : ''}</span></span>
+        ${whoChips(b)}
         <span class="when ${next.days <= 7 ? 'soon' : ''}">${daysText(next.days)}</span>
       </button>`).join('')}</section>`;
   } else {
@@ -88,7 +93,7 @@ export function renderBirthdays(el) {
         ${list.length ? list.map((b) => `<button class="brow" data-id="${b.id}">
           <span class="dayn">${b.day}</span>
           <span class="ev-main"><span class="ev-title">${esc(b.name)}</span>
-          ${b.birth_year ? `<span class="ev-sub">Born ${b.birth_year}</span>` : ''}</span></button>`).join('') : '<p class="empty-line">No birthdays</p>'}
+          ${b.birth_year ? `<span class="ev-sub">Born ${b.birth_year}</span>` : ''}</span>${whoChips(b)}</button>`).join('') : '<p class="empty-line">No birthdays</p>'}
       </section>`;
     }).join('');
   }
@@ -114,11 +119,18 @@ function openEditor(b) {
       <label>Day <input id="b-day" type="number" inputmode="numeric" min="1" max="31" value="${b ? b.day : ''}"></label>
     </div>
     <label>Birth year (optional) <input id="b-year" type="number" inputmode="numeric" min="1900" max="2100" value="${b && b.birth_year ? b.birth_year : ''}"></label>
+    <p class="label-line">Who is it for? <span class="hint">Pick anyone, or nobody. This only sets the color.</span></p>
+    <div class="toggles" id="b-who">${state.profiles.map((p) => { const on = b && (b.assignee_ids || []).includes(p.id); return `<button type="button" class="chip-btn toggle ${on ? 'on' : ''}" aria-pressed="${!!on}" data-id="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`; }).join('')}</div>
     <label>Notes (optional) <textarea id="b-notes" rows="3">${esc(b ? b.notes || '' : '')}</textarea></label>
     <p class="hint">This birthday shows on the calendar and Home every year automatically. Photos will come with the Notes update.</p>
     <button class="btn" id="b-save">Save</button>
     ${b ? '<button class="btn danger" id="b-del">Delete birthday</button>' : ''}`);
   const q = (s) => sheet.body.querySelector(s);
+  sheet.body.querySelectorAll('.toggle').forEach((t) => t.addEventListener('click', () => {
+    const on = t.getAttribute('aria-pressed') !== 'true';
+    t.setAttribute('aria-pressed', String(on));
+    t.classList.toggle('on', on);
+  }));
 
   q('#b-save').addEventListener('click', async () => {
     const name = q('#b-name').value.trim();
@@ -129,7 +141,7 @@ function openEditor(b) {
     if (!name) return toast('Please enter a name.', 'bad');
     if (!Number.isInteger(day) || day < 1 || day > MAX_DAY[month - 1]) return toast(`Please enter a valid day for ${MONTH_NAMES[month - 1]}.`, 'bad');
     if (year !== null && (!Number.isInteger(year) || year < 1900 || year > new Date().getFullYear())) return toast('Please enter a valid birth year, or leave it empty.', 'bad');
-    const fields = { name, month, day, birth_year: year, notes: q('#b-notes').value.trim() || null };
+    const fields = { name, month, day, birth_year: year, notes: q('#b-notes').value.trim() || null, assignee_ids: [...q('#b-who').querySelectorAll('.toggle.on')].map((t) => t.dataset.id) };
     const btn = q('#b-save');
     btn.disabled = true;
     try {
