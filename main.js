@@ -1,9 +1,16 @@
 // App startup, login, header, bottom navigation and routing.
 import { sb, state, loadProfiles, loadSettings, subscribe } from './db.js';
-import { esc, icon, toast, applyTheme, getLocalTheme } from './ui.js';
+import { esc, icon, applyTheme, getLocalTheme } from './ui.js';
 import { renderSettings } from './settings.js';
+import { SECTIONS, LOADERS, SUBSCRIBERS } from './sections.js';
 
 const root = document.getElementById('app');
+
+// Extra styles for Calendar, Birthdays, Home and pop-ups.
+const extraCss = document.createElement('link');
+extraCss.rel = 'stylesheet';
+extraCss.href = 'planner.css';
+document.head.appendChild(extraCss);
 
 const TABS = [
   { id: 'home', label: 'Home', title: 'Home' },
@@ -15,18 +22,21 @@ const TABS = [
   { id: 'birthdays', label: 'Birthdays', title: 'Birthdays' },
 ];
 
-// What each section will contain (shown honestly until it is built).
+// What each unfinished section will contain (shown honestly until it is built).
 const COMING = {
-  calendar: 'Day, week and month views, recurring events, family colors, and birthdays.',
   reminders: 'Things to remember with optional due dates, priorities and a completed history.',
   todo: 'Household and personal tasks with assignments, due dates and priorities.',
   shopping: 'Groceries, household supplies, personal and miscellaneous lists that sync live.',
   notes: 'Shared notes with search, pinning and photos.',
-  birthdays: 'Birthdays for family and friends that appear on the calendar automatically.',
 };
 
-let channel = null;
+let channels = [];
 let started = false;
+
+function stopListening() {
+  channels.forEach((c) => sb.removeChannel(c));
+  channels = [];
+}
 
 // ---------- Startup ----------
 async function boot() {
@@ -44,14 +54,14 @@ async function boot() {
 sb.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT') {
     started = false;
-    if (channel) { sb.removeChannel(channel); channel = null; }
+    stopListening();
     showLogin();
   }
 });
 
 async function startApp(user) {
   state.user = user;
-  await Promise.all([loadProfiles(), loadSettings()]);
+  await Promise.all([loadProfiles(), loadSettings(), ...LOADERS.map((load) => load())]);
   if (!state.me) {
     root.innerHTML = `
       <main class="center-card">
@@ -70,13 +80,17 @@ async function startApp(user) {
     window.addEventListener('hashchange', () => renderRoute());
     document.addEventListener('visibilitychange', refreshIfVisible);
   }
-  if (channel) sb.removeChannel(channel);
-  channel = subscribe(() => renderRoute({ keepScroll: true, live: true }));
+  stopListening();
+  const onLive = () => renderRoute({ keepScroll: true, live: true });
+  channels = [subscribe(onLive), ...SUBSCRIBERS.map((s) => s(onLive))];
 }
 
 async function refreshIfVisible() {
   if (document.visibilityState !== 'visible' || !state.user) return;
-  try { await loadProfiles(); renderRoute({ keepScroll: true, live: true }); } catch (e) { /* offline */ }
+  try {
+    await Promise.all([loadProfiles(), ...LOADERS.map((load) => load())]);
+    renderRoute({ keepScroll: true, live: true });
+  } catch (e) { /* offline */ }
 }
 
 // ---------- Screens ----------
@@ -162,31 +176,14 @@ function renderRoute({ keepScroll = false, live = false } = {}) {
   });
 
   // Don't wipe what someone is typing in when a live update arrives.
+  if (live && document.querySelector('.sheet-overlay')) return;
   if (live && inSettings && document.activeElement && document.activeElement.closest('.profile-card, #new-pass')) return;
 
   const top = view.scrollTop;
   if (inSettings) renderSettings(view);
-  else if (id === 'home') renderHome(view);
+  else if (SECTIONS[id]) SECTIONS[id].render(view);
   else renderComingSoon(view, id);
   view.scrollTop = keepScroll ? top : 0;
-}
-
-function renderHome(el) {
-  el.innerHTML = `
-    <section class="card">
-      <h2>Our family</h2>
-      <div class="chips">
-        ${state.profiles.map((p) => `
-          <div class="chip" style="--c:${esc(p.color)}">
-            <span class="avatar sm">${esc(p.emoji)}</span><span>${esc(p.display_name)}</span>
-          </div>`).join('')}
-      </div>
-      <p class="hint">Colors and names update on both phones as soon as either of you changes them in Settings.</p>
-    </section>
-    <section class="card soft">
-      <h2>Today's dashboard is on its way</h2>
-      <p class="hint">Today's events, reminders, tasks and shopping will appear here as each section is built.</p>
-    </section>`;
 }
 
 function renderComingSoon(el, id) {
