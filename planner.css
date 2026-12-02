@@ -1,0 +1,80 @@
+/* Styles for Calendar, Birthdays, Home and pop-up sheets. */
+:root { --neutral: #8b93a7; --bday: #e27ba0; }
+
+/* Event rows */
+.ev { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 4px; border-top: 1px solid var(--line); cursor: pointer; }
+div.ev { cursor: default; }
+.card > .ev:first-child, .card > .day-head + .ev { border-top: 0; }
+.ev .bar { display: flex; flex-direction: column; width: 5px; align-self: stretch; min-height: 34px; border-radius: 4px; overflow: hidden; flex: none; }
+.ev .bar i { flex: 1; background: var(--neutral); }
+.ev .bar i.neutral { background: var(--neutral); }
+.ev .bar i.bd { background: var(--bday); }
+.ev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ev-title { font-weight: 600; overflow-wrap: anywhere; }
+.ev-sub { color: var(--muted); font-size: .85rem; }
+.rep { font-style: normal; color: var(--muted); }
+.ev.bday { border-radius: 12px; background: color-mix(in srgb, var(--bday) 10%, transparent); padding: 10px 8px; margin: 4px 0; border: 1.5px dashed color-mix(in srgb, var(--bday) 60%, transparent); }
+.who { display: flex; gap: 4px; }
+.mini { --c: var(--neutral); width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: .85rem; background: color-mix(in srgb, var(--c) 25%, var(--surface)); box-shadow: 0 0 0 2px var(--c); }
+.empty-line { color: var(--muted); margin: 8px 4px; }
+.greet { margin: 0 4px 10px; color: var(--muted); }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.link { color: var(--accent); text-decoration: none; font-weight: 600; font-size: .9rem; }
+
+/* Calendar controls */
+.cal-controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+.cal-nav { display: flex; align-items: center; gap: 8px; }
+.cal-label { flex: 1; text-align: center; font-weight: 700; }
+.icon-btn.sm { width: 38px; height: 38px; font-size: 1.3rem; }
+.chip-btn { font: inherit; font-size: .85rem; border: 1px solid var(--line); background: var(--surface); color: var(--text); padding: 7px 12px; border-radius: 99px; cursor: pointer; white-space: nowrap; }
+.chip-btn.on { background: color-mix(in srgb, var(--c, var(--accent)) 22%, var(--surface)); border-color: var(--c, var(--accent)); font-weight: 600; }
+.filter, .toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+.toggles { margin: 6px 0 14px; }
+.chip-btn .dot { margin-right: 6px; width: 10px; height: 10px; background: var(--c, var(--neutral)); }
+
+/* Month grid */
+.grid-card { padding: 10px 8px; }
+.dow, .grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.dow span { text-align: center; font-size: .7rem; color: var(--muted); padding: 4px 0; }
+.cell { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 0 6px; min-height: 52px; border-radius: 12px; cursor: pointer; }
+.cell .n { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: .9rem; }
+.cell.dim { opacity: .38; }
+.cell.today .n { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.cell.sel { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.dots { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; min-height: 8px; max-width: 40px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--neutral); }
+.dots i.bd { background: var(--bday); box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--bday); border-radius: 2px; transform: rotate(45deg); }
+.dots b { font-size: .6rem; line-height: 7px; color: var(--muted); }
+.day-title { margin-bottom: 4px; }
+.day-head { all: unset; display: block; width: 100%; font-weight: 700; padding: 2px 4px 6px; cursor: pointer; color: var(--text); }
+.today-card { box-shadow: inset 0 0 0 1.5px var(--accent), var(--shadow); }
+
+/* Floating add button */
+.fab { position: fixed; right: 18px; bottom: calc(82px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 2rem; line-height: 1; box-shadow: 0 6px 18px rgba(0,0,0,.28); cursor: pointer; z-index: 20; }
+.view { padding-bottom: 96px; }
+
+/* Sheets and dialogs */
+.sheet-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.5); display: flex; align-items: flex-end; justify-content: center; }
+.sheet-overlay.dialog { z-index: 60; align-items: center; padding: 20px; }
+.sheet { width: min(560px, 100%); max-height: 92dvh; display: flex; flex-direction: column; background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: var(--shadow); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 6px; }
+.sheet-head h2 { margin: 0; font-size: 1.15rem; }
+.sheet-body { overflow-y: auto; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); }
+.sheet-body label { margin-top: 10px; }
+.label-line { margin: 14px 0 0; font-size: .85rem; color: var(--muted); }
+.dialog-box { width: min(400px, 100%); background: var(--surface); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); }
+.dialog-box h2 { margin: 0 0 4px; font-size: 1.1rem; }
+textarea { width: 100%; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; margin-top: 4px; resize: vertical; }
+.btn.danger { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); color: var(--danger); }
+.btn.danger:active { filter: brightness(.95); }
+[hidden] { display: none !important; }
+
+/* Birthdays */
+.seg.two { grid-template-columns: repeat(2, 1fr); margin-bottom: 12px; }
+.brow { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; border-top: 1px solid var(--line); cursor: pointer; }
+.card > .brow:first-child { border-top: 0; }
+.cake { font-size: 1.5rem; width: 34px; text-align: center; }
+.dayn { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--bday) 20%, var(--surface)); font-weight: 700; }
+.when { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.when.soon { color: var(--bday); font-weight: 700; }
+.mgroup.now { box-shadow: inset 0 0 0 1.5px var(--accent), var(--shadow); }
