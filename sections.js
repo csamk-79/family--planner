@@ -1,0 +1,15 @@
+// The list of finished sections. To add a new section later, import it here.
+// render(el)  draws the screen.  LOADERS fetch data at startup.  SUBSCRIBERS listen for live changes.
+import { renderHome } from './home.js';
+import { renderCalendar } from './calendar.js';
+import { renderBirthdays, loadBirthdays, subscribeBirthdays } from './birthdays.js';
+import { loadEvents, subscribeEvents } from './events.js';
+
+export const SECTIONS = {
+  home: { render: renderHome },
+  calendar: { render: renderCalendar },
+  birthdays: { render: renderBirthdays },
+};
+
+export const LOADERS = [loadEvents, loadBirthdays];
+export const SUBSCRIBERS = [subscribeEvents, subscribeBirthdays];
