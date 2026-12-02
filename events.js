@@ -25,9 +25,9 @@ export function subscribeEvents(onChange) {
 }
 
 // Which items to show: respects "show/hide family members" and the person filter.
-// Birthdays belong to no household member, so they show only under "Everyone".
+// Events and birthdays follow the same rule: with a person selected, only items
+// assigned to that person show; unassigned items show under "Everyone".
 export function passesFilters(item, member = 'all') {
-  if (item.kind === 'birthday') return member === 'all';
   const who = item.assignee_ids || [];
   const hidden = (state.settings && state.settings.hidden_member_ids) || [];
   if (who.length && who.every((id) => hidden.includes(id))) return false;
