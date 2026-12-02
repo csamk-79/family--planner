@@ -42,7 +42,6 @@ export function choose({ title, message = '', choices }) {
 }
 
 export function peopleFor(item) {
-  if (item.kind === 'birthday') return [];
   return (item.assignee_ids || []).map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
 }
 
@@ -51,10 +50,14 @@ export function itemRow(item, idx = 0, interactive = true) {
   const tag = interactive ? 'button' : 'div';
   const attrs = interactive ? `type="button" data-idx="${idx}"` : '';
   if (item.kind === 'birthday') {
+    const folks = peopleFor(item);
+    const bbar = folks.length ? folks.map((p) => `<i style="background:${esc(p.color)}"></i>`).join('') : '<i class="bd"></i>';
+    const bwho = folks.map((p) => `<span class="mini" style="--c:${esc(p.color)}">${esc(p.emoji)}</span>`).join('');
     return `<${tag} class="ev bday" ${attrs}>
-      <span class="bar"><i class="bd"></i></span>
+      <span class="bar">${bbar}</span>
       <span class="ev-main"><span class="ev-title">🎂 ${esc(item.title)}</span>
       <span class="ev-sub">${item.age ? 'Turns ' + item.age : 'Birthday'}</span></span>
+      ${bwho ? `<span class="who">${bwho}</span>` : ''}
     </${tag}>`;
   }
   const people = peopleFor(item);
