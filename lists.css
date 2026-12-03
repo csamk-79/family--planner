@@ -2,8 +2,8 @@
 .fl { margin-bottom: 12px; }
 .li { display: flex; align-items: flex-start; gap: 10px; padding: 11px 4px; border-top: 1px solid var(--line); }
 .card > .li:first-child, .card > .card-head + .li { border-top: 0; }
-.check { width: 28px; height: 28px; flex: none; margin-top: 1px; border-radius: 50%; border: 2px solid var(--muted); background: transparent; color: var(--accent-ink); font-size: 1rem; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; }
-.check.on { background: var(--accent); border-color: var(--accent); }
+button.check { width: 28px; height: 28px; flex: none; margin-top: 1px; border-radius: 50%; border: 2px solid var(--muted); background: transparent; color: var(--accent-ink); font-size: 1rem; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; }
+button.check.on { background: var(--accent); border-color: var(--accent); }
 .li .bar { display: flex; flex-direction: column; width: 5px; align-self: stretch; min-height: 34px; border-radius: 4px; overflow: hidden; flex: none; }
 .li .bar i { flex: 1; background: var(--neutral, #8b93a7); }
 .li-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
