@@ -48,7 +48,7 @@ export function peopleFor(item) {
   return (item.assignee_ids || []).map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
 }
 
-// One line in a list of events/birthdays. Birthdays look different (cake, dashed outline).
+// One line in a list of events, birthdays, holidays and work days.
 export function itemRow(item, idx = 0, interactive = true) {
   const tag = interactive ? 'button' : 'div';
   const attrs = interactive ? `type="button" data-idx="${idx}"` : '';
@@ -59,6 +59,17 @@ export function itemRow(item, idx = 0, interactive = true) {
       <span class="ev-main"><span class="ev-title">${esc(item.emoji)} ${esc(item.title)}</span>
       <span class="ev-sub">${item.federal ? 'Federal holiday' : 'Holiday'}</span></span>
     </div>`;
+  }
+  if (item.kind === 'work') {
+    const wp = peopleFor(item);
+    const wbar = wp.length ? wp.map((x) => `<i style="background:${esc(x.color)}"></i>`).join('') : '<i class="neutral"></i>';
+    const wwho = wp.map((x) => `<span class="mini" style="--c:${esc(x.color)}">${esc(x.emoji)}</span>`).join('');
+    const wtime = item.start_time ? fmtTime(item.start_time) + (item.end_time && item.end_time !== item.start_time ? ' – ' + fmtTime(item.end_time) : '') : 'Blocked off';
+    return `<${tag} class="ev work" ${attrs}>
+      <span class="bar">${wbar}</span>
+      <span class="ev-main"><span class="ev-title">💼 Work</span><span class="ev-sub">${esc(wtime)}</span></span>
+      ${wwho ? `<span class="who">${wwho}</span>` : ''}
+    </${tag}>`;
   }
   if (item.kind === 'birthday') {
     const folks = peopleFor(item);
