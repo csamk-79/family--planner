@@ -1,0 +1,4 @@
+/* Holiday rows: a soft blue flag look, different from events and birthdays. */
+:root { --holiday: #5b8def; }
+.ev.holiday { border-radius: 12px; background: color-mix(in srgb, var(--holiday) 12%, transparent); padding: 10px 8px; margin: 4px 0; border: 1px solid color-mix(in srgb, var(--holiday) 45%, transparent); cursor: default; }
+.ev .bar i.hol { background: var(--holiday); }
