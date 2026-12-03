@@ -1,0 +1,23 @@
+/* Styles for Reminders and To-do lists. */
+.fl { margin-bottom: 12px; }
+.li { display: flex; align-items: flex-start; gap: 10px; padding: 11px 4px; border-top: 1px solid var(--line); }
+.card > .li:first-child, .card > .card-head + .li { border-top: 0; }
+.check { width: 28px; height: 28px; flex: none; margin-top: 1px; border-radius: 50%; border: 2px solid var(--muted); background: transparent; color: var(--accent-ink); font-size: 1rem; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.check.on { background: var(--accent); border-color: var(--accent); }
+.li .bar { display: flex; flex-direction: column; width: 5px; align-self: stretch; min-height: 34px; border-radius: 4px; overflow: hidden; flex: none; }
+.li .bar i { flex: 1; background: var(--neutral, #8b93a7); }
+.li-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+.li-title { font-weight: 600; overflow-wrap: anywhere; }
+.li-details { color: var(--muted); font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.li a, .linkpill { color: var(--accent); text-decoration: underline; }
+.li-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: .8rem; color: var(--muted); }
+.pri { padding: 1px 9px; border-radius: 99px; font-weight: 700; font-size: .72rem; }
+.pri.high { background: color-mix(in srgb, var(--danger) 18%, var(--surface)); color: var(--danger); }
+.pri.medium { background: color-mix(in srgb, #e0a030 22%, var(--surface)); color: #b97a12; }
+.pri.low { background: var(--surface-2); color: var(--muted); }
+.overdue-text { color: var(--danger); font-weight: 600; }
+.li.done .li-title { text-decoration: line-through; opacity: .6; }
+.li.done .li-details { opacity: .6; }
+.links-box { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 2px; }
+.links-box .label-line { margin: 0; width: 100%; }
+.linkpill { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); padding: 6px 12px; border-radius: 99px; font-size: .85rem; text-decoration: none; font-weight: 600; }
