@@ -2,12 +2,14 @@
 import { state } from './db.js';
 import { esc, toast } from './ui.js';
 import { addDays, addMonths, startOfWeek, parseISO, todayISO, fmtDay, describeRecurrence, MONTH_NAMES, DOW } from './recur.js';
-import { itemsBetween, loadEvents, createEvent, saveEdit, deleteOccurrence } from './events.js';
+import { itemsBetween, workEntriesBetween, loadEvents, createEvent, saveEdit, deleteOccurrence } from './events.js';
 import { openSheet, choose, itemRow, peopleFor } from './parts.js';
+import { workBodyHTML, wireWork, openWorkEditor } from './work.js';
 
 const ui = { view: null, date: todayISO(), member: 'all' };
 let host = null;
 let shown = [];
+let workEntries = [];
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const rerender = () => { if (host && host.isConnected) renderCalendar(host); };
@@ -19,7 +21,7 @@ function rangeFor() {
   const d = ui.date;
   const dt = parseISO(d);
   if (ui.view === 'day') return { from: d, to: d, label: `${DOW[dt.getDay()]}, ${MONTH_NAMES[dt.getMonth()].slice(0, 3)} ${dt.getDate()}, ${dt.getFullYear()}` };
-  if (ui.view === 'week') {
+  if (ui.view === 'week' || ui.view === 'work') {
     const s = startOfWeek(d);
     const e = addDays(s, 6);
     return { from: s, to: e, label: `${fmtDay(s).slice(5)} – ${fmtDay(e).slice(5)}` };
@@ -32,12 +34,14 @@ export function renderCalendar(el) {
   host = el;
   if (!ui.view) ui.view = (state.settings && state.settings.default_calendar_view) || 'month';
   const range = rangeFor();
-  shown = itemsBetween(range.from, range.to, ui.member);
+  const isWork = ui.view === 'work';
+  shown = isWork ? [] : itemsBetween(range.from, range.to, ui.member);
+  workEntries = isWork ? workEntriesBetween(range.from, range.to) : [];
 
   el.innerHTML = `
     <div class="cal-controls">
-      <div class="seg" role="radiogroup" aria-label="Calendar view">
-        ${['day', 'week', 'month'].map((v) => `<button class="seg-btn" role="radio" aria-checked="${ui.view === v}" data-view="${v}">${cap(v)}</button>`).join('')}
+      <div class="seg" role="radiogroup" aria-label="Calendar view" style="grid-template-columns:repeat(4,1fr)">
+        ${['day', 'week', 'month', 'work'].map((v) => `<button class="seg-btn" role="radio" aria-checked="${ui.view === v}" data-view="${v}">${cap(v)}</button>`).join('')}
       </div>
       <div class="cal-nav">
         <button class="icon-btn sm" data-nav="-1" aria-label="Previous">‹</button>
@@ -45,12 +49,12 @@ export function renderCalendar(el) {
         <button class="icon-btn sm" data-nav="1" aria-label="Next">›</button>
         <button class="chip-btn" data-nav="today">Today</button>
       </div>
-      <div class="filter">
+      ${isWork ? '' : `<div class="filter">
         <button class="chip-btn ${ui.member === 'all' ? 'on' : ''}" data-member="all">Everyone</button>
         ${state.profiles.map((p) => `<button class="chip-btn ${ui.member === p.id ? 'on' : ''}" data-member="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`).join('')}
-      </div>
+      </div>`}
     </div>
-    <div class="cal-body">${bodyHTML(range)}</div>
+    <div class="cal-body">${isWork ? workBodyHTML(range, workEntries, ui.date) : bodyHTML(range)}</div>
     <button class="fab" id="add-ev" aria-label="Add event">+</button>`;
 
   el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { ui.view = b.dataset.view; rerender(); }));
@@ -60,14 +64,15 @@ export function renderCalendar(el) {
     if (n === 'today') ui.date = todayISO();
     else {
       const k = Number(n);
-      ui.date = ui.view === 'day' ? addDays(ui.date, k) : ui.view === 'week' ? addDays(ui.date, 7 * k) : addMonths(ui.date, k);
+      ui.date = ui.view === 'day' ? addDays(ui.date, k) : ui.view === 'week' || ui.view === 'work' ? addDays(ui.date, 7 * k) : addMonths(ui.date, k);
     }
     rerender();
   }));
   el.querySelectorAll('[data-date]').forEach((b) => b.addEventListener('click', () => { ui.date = b.dataset.date; rerender(); }));
   el.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { ui.date = b.dataset.goto; ui.view = 'day'; rerender(); }));
   el.querySelectorAll('.ev[data-idx]').forEach((b) => b.addEventListener('click', () => openItem(shown[Number(b.dataset.idx)])));
-  el.querySelector('#add-ev').addEventListener('click', () => openEditor(null));
+  if (isWork) wireWork(el, workEntries, { onSelect: (d) => { ui.date = d; rerender(); }, onSaved: rerender });
+  el.querySelector('#add-ev').addEventListener('click', () => (isWork ? openWorkEditor(null, { date: ui.date }, rerender) : openEditor(null)));
 }
 
 const itemsOn = (date) => shown.filter((i) => i.date === date);
@@ -115,6 +120,7 @@ function dotStyle(item) {
 function openItem(item) {
   if (!item) return;
   if (item.kind === 'birthday') { location.hash = '#/birthdays'; return; }
+  if (item.kind === 'work') { ui.view = 'work'; ui.date = item.date; rerender(); return; }
   openEditor(item);
 }
 
@@ -283,4 +289,4 @@ function openEditor(occ) {
       try { await deleteOccurrence(scope, occ); await finish('Deleted.'); } catch (e) { await failed(e); }
     });
   }
-      }
+}
