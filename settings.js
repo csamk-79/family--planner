@@ -36,13 +36,17 @@ export function renderSettings(el) {
           ${['day', 'week', 'month'].map((v) => `<option value="${v}" ${s.default_calendar_view === v ? 'selected' : ''}>${v[0].toUpperCase() + v.slice(1)}</option>`).join('')}
         </select>
       </label>
+      <label class="row-line check">
+        <span>Show US holidays</span>
+        <input type="checkbox" id="show-holidays" ${s.show_holidays === false ? '' : 'checked'}>
+      </label>
       <p class="hint">Show on my calendar:</p>
       ${state.profiles.map((p) => `
         <label class="row-line check" style="--c:${esc(p.color)}">
           <span><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</span>
           <input type="checkbox" class="show-member" data-id="${p.id}" ${hidden.includes(p.id) ? '' : 'checked'}>
         </label>`).join('')}
-      <p class="hint">These are saved now and will take effect when the Calendar is built.</p>
+      <p class="hint">If you turn someone off, items that are only for them are hidden for you.</p>
     </section>
 
     <section class="card">
@@ -115,6 +119,10 @@ export function renderSettings(el) {
   el.querySelector('#default-view').addEventListener('change', async (e) => {
     try { await saveSettings({ default_calendar_view: e.target.value }); toast('Saved.'); }
     catch (_) { toast("Couldn't save.", 'bad'); }
+  });
+  el.querySelector('#show-holidays').addEventListener('change', async (e) => {
+    try { await saveSettings({ show_holidays: e.target.checked }); toast('Saved.'); }
+    catch (_) { toast("Couldn't save.", 'bad'); e.target.checked = !e.target.checked; }
   });
   el.querySelectorAll('.show-member').forEach((cb) =>
     cb.addEventListener('change', async () => {
