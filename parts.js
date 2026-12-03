@@ -41,7 +41,10 @@ export function choose({ title, message = '', choices }) {
   });
 }
 
+const HOLIDAY_COLOR = '#5b8def';
+
 export function peopleFor(item) {
+  if (item.kind === 'holiday') return [{ color: HOLIDAY_COLOR, emoji: item.emoji }]; // gives holidays a blue dot on the calendar
   return (item.assignee_ids || []).map((id) => state.profiles.find((p) => p.id === id)).filter(Boolean);
 }
 
@@ -49,6 +52,14 @@ export function peopleFor(item) {
 export function itemRow(item, idx = 0, interactive = true) {
   const tag = interactive ? 'button' : 'div';
   const attrs = interactive ? `type="button" data-idx="${idx}"` : '';
+  if (item.kind === 'holiday') {
+    // Holidays are never editable, so this is always a plain row (not a button).
+    return `<div class="ev holiday">
+      <span class="bar"><i class="hol"></i></span>
+      <span class="ev-main"><span class="ev-title">${esc(item.emoji)} ${esc(item.title)}</span>
+      <span class="ev-sub">${item.federal ? 'Federal holiday' : 'Holiday'}</span></span>
+    </div>`;
+  }
   if (item.kind === 'birthday') {
     const folks = peopleFor(item);
     const bbar = folks.length ? folks.map((p) => `<i style="background:${esc(p.color)}"></i>`).join('') : '<i class="bd"></i>';
