@@ -36,25 +36,56 @@ export function passesFilters(item, member = 'all') {
   return true;
 }
 
-// Everything happening between two dates: events (repeats worked out), birthdays and holidays.
-export function itemsBetween(from, to, member = 'all') {
+// Every event occurrence between two dates, with repeats worked out.
+function expandAll(from, to) {
   const byEvent = new Map();
   for (const x of store.exceptions) {
     if (!byEvent.has(x.event_id)) byEvent.set(x.event_id, []);
     byEvent.get(x.event_id).push(x);
   }
-  const items = [];
-  for (const ev of store.events) items.push(...expand(ev, byEvent.get(ev.id) || [], from, to));
+  const out = [];
+  for (const ev of store.events) out.push(...expand(ev, byEvent.get(ev.id) || [], from, to));
+  return out;
+}
+
+const byTime = (a, b) => a.date.localeCompare(b.date) || (a.start_time || '').localeCompare(b.start_time || '') || a.title.localeCompare(b.title);
+
+// Work schedule entries (appointments, receptioning, blocked time) for the Work view.
+export function workEntriesBetween(from, to) {
+  return expandAll(from, to).filter((o) => o.event.work_kind && passesFilters(o, 'all')).sort(byTime);
+}
+
+// Regular views show ONE line per work day ("Work 9:30 AM - 3:15 PM") instead of every appointment.
+function workSummaries(entries) {
+  const days = new Map();
+  for (const o of entries) {
+    const g = days.get(o.date) || { starts: [], ends: [], who: new Set(), count: 0 };
+    if (o.start_time) { g.starts.push(o.start_time); g.ends.push(o.end_time || o.start_time); }
+    (o.assignee_ids || []).forEach((id) => g.who.add(id));
+    g.count++;
+    days.set(o.date, g);
+  }
+  return [...days].map(([date, g]) => ({
+    kind: 'work', date, title: 'Work', count: g.count,
+    start_time: g.starts.length ? g.starts.sort()[0] : null,
+    end_time: g.ends.length ? g.ends.sort().slice(-1)[0] : null,
+    assignee_ids: [...g.who],
+  }));
+}
+
+// Everything happening between two dates: events (repeats worked out), work days, birthdays and holidays.
+export function itemsBetween(from, to, member = 'all') {
+  const all = expandAll(from, to);
+  const items = all.filter((o) => !o.event.work_kind);
+  items.push(...workSummaries(all.filter((o) => o.event.work_kind)));
   items.push(...birthdayOccurrences(from, to));
   // US holidays, unless this person turned them off in Settings.
   if (!state.settings || state.settings.show_holidays !== false) items.push(...holidayOccurrences(from, to));
-  return items
-    .filter((i) => passesFilters(i, member))
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.start_time || '').localeCompare(b.start_time || '') || a.title.localeCompare(b.title));
+  return items.filter((i) => passesFilters(i, member)).sort(byTime);
 }
 
 // ---------- Saving ----------
-const FIELDS = ['title', 'description', 'start_date', 'start_time', 'end_time', 'assignee_ids',
+const FIELDS = ['title', 'description', 'start_date', 'start_time', 'end_time', 'assignee_ids', 'work_kind',
   'recur_freq', 'recur_interval', 'recur_weekdays', 'recur_end_type', 'recur_until', 'recur_count'];
 const pick = (o) => Object.fromEntries(FIELDS.filter((k) => k in o).map((k) => [k, o[k]]));
 const conflict = () => Object.assign(new Error('conflict'), { conflict: true });
@@ -149,4 +180,4 @@ export async function deleteOccurrence(scope, occ) {
   await updateEvent(ev, { recur_end_type: 'date', recur_until: addDays(occ.originalDate, -1), recur_count: null });
   const r = await sb.from('event_exceptions').delete().eq('event_id', ev.id).gte('original_date', occ.originalDate);
   if (r.error) throw r.error;
-    }
+}
