@@ -2,6 +2,7 @@
 import { sb, state } from './db.js';
 import { addDays, dayDiff, countBefore, expand } from './recur.js';
 import { birthdayOccurrences } from './birthdays.js';
+import { holidayOccurrences } from './holidays.js';
 
 export const store = { events: [], exceptions: [] };
 
@@ -35,7 +36,7 @@ export function passesFilters(item, member = 'all') {
   return true;
 }
 
-// Everything happening between two dates: events (repeats worked out) plus birthdays.
+// Everything happening between two dates: events (repeats worked out), birthdays and holidays.
 export function itemsBetween(from, to, member = 'all') {
   const byEvent = new Map();
   for (const x of store.exceptions) {
@@ -45,6 +46,8 @@ export function itemsBetween(from, to, member = 'all') {
   const items = [];
   for (const ev of store.events) items.push(...expand(ev, byEvent.get(ev.id) || [], from, to));
   items.push(...birthdayOccurrences(from, to));
+  // US holidays, unless this person turned them off in Settings.
+  if (!state.settings || state.settings.show_holidays !== false) items.push(...holidayOccurrences(from, to));
   return items
     .filter((i) => passesFilters(i, member))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.start_time || '').localeCompare(b.start_time || '') || a.title.localeCompare(b.title));
@@ -146,4 +149,4 @@ export async function deleteOccurrence(scope, occ) {
   await updateEvent(ev, { recur_end_type: 'date', recur_until: addDays(occ.originalDate, -1), recur_count: null });
   const r = await sb.from('event_exceptions').delete().eq('event_id', ev.id).gte('original_date', occ.originalDate);
   if (r.error) throw r.error;
-}
+    }
