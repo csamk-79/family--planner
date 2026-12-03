@@ -61,7 +61,7 @@ export function workBodyHTML(range, entries, selected) {
   const allDay = entries.map((o, i) => ({ o, i })).filter(({ o }) => !o.start_time);
   const endOf = (o) => (o.end_time ? mins(o.end_time) : mins(o.start_time) + 60);
 
-  let startH = 8;
+  let startH = 9;
   let endH = 17;
   for (const { o } of timed) {
     startH = Math.min(startH, Math.floor(mins(o.start_time) / 60));
