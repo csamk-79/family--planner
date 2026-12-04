@@ -1,0 +1,24 @@
+/* Shopping: category chips, quick add, grouped list, category manager. */
+.sh-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 2px; scrollbar-width: none; }
+.sh-tabs::-webkit-scrollbar { display: none; }
+.sh-tabs .chip-btn { flex: none; }
+.add-card { padding: 12px; }
+.add-row { display: flex; gap: 8px; align-items: center; }
+.add-row input { margin: 0; flex: 1; }
+.add-row .btn { margin: 0; flex: none; }
+.add-cat { margin-top: 10px; display: flex; align-items: center; gap: 10px; }
+.add-cat select { width: auto; flex: 1; margin: 0; }
+.toggles.tight { margin: 4px 0 2px; }
+.cat-h { margin: 14px 0 2px; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.card > .cat-h:first-child { margin-top: 2px; }
+.cat-h + .li { border-top: 0; }
+.done-head { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 4px; font-weight: 700; cursor: pointer; color: var(--text); }
+.done-head + .li { border-top: 0; }
+#sh-clear { margin-top: 12px; }
+.cm-row { padding: 12px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.cm-row .cm-name { margin: 0; }
+.cm-assign { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: .95rem; }
+.cm-assign input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.cm-actions { display: flex; gap: 8px; }
+.cm-actions .chip-btn:disabled { opacity: .35; }
+.chip-btn.bad { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); margin-left: auto; }
