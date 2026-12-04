@@ -2,6 +2,7 @@
 import { sb, state, loadProfiles, saveProfile, saveSettings } from './db.js';
 import { esc, firstEmoji, toast, applyTheme } from './ui.js';
 import { APP_VERSION } from './config.js';
+import { openCategoryManager } from './shopping.js';
 
 const THEMES = [
   ['light', 'Light'],
@@ -50,6 +51,12 @@ export function renderSettings(el) {
     </section>
 
     <section class="card">
+      <h2>Shopping Categories</h2>
+      <p class="hint">Add, rename, reorder or remove the categories on your Shopping list. Changes apply for both of you.</p>
+      <button class="btn" id="manage-cats">Manage categories</button>
+    </section>
+
+    <section class="card">
       <h2>Privacy &amp; Security</h2>
       <div class="row-line"><span>Signed in as</span><strong class="wrap">${esc(state.user.email)}</strong></div>
       <p class="hint">Both of you have equal access to all family information. Nobody without a login can see it.</p>
@@ -62,7 +69,7 @@ export function renderSettings(el) {
 
     <section class="card">
       <h2>Coming in later phases</h2>
-      <p class="hint">Shopping categories, and Data &amp; Storage (backup, export and restore, photo management) will appear here once those features are built.</p>
+      <p class="hint">Data &amp; Storage (backup, export and restore, photo management) will appear here once those features are built.</p>
     </section>
 
     <section class="card">
@@ -131,6 +138,8 @@ export function renderSettings(el) {
       catch (_) { toast("Couldn't save.", 'bad'); cb.checked = !cb.checked; }
     })
   );
+
+  el.querySelector('#manage-cats').addEventListener('click', openCategoryManager);
 
   // Security
   el.querySelector('#change-pass').addEventListener('click', async () => {
