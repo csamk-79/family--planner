@@ -3,6 +3,7 @@ import { sb, state, loadProfiles, saveProfile, saveSettings } from './db.js';
 import { esc, firstEmoji, toast, applyTheme } from './ui.js';
 import { APP_VERSION } from './config.js';
 import { openCategoryManager } from './shopping.js';
+import { openBackupSheet } from './backup.js';
 
 const THEMES = [
   ['light', 'Light'],
@@ -68,8 +69,9 @@ export function renderSettings(el) {
     </section>
 
     <section class="card">
-      <h2>Coming in later phases</h2>
-      <p class="hint">Data &amp; Storage (backup, export and restore, photo management) will appear here once those features are built.</p>
+      <h2>Data &amp; Storage</h2>
+      <p class="hint">Download a copy of all your family's information and photos, or restore from one.</p>
+      <button class="btn" id="open-backup">Backup &amp; restore</button>
     </section>
 
     <section class="card">
@@ -140,6 +142,7 @@ export function renderSettings(el) {
   );
 
   el.querySelector('#manage-cats').addEventListener('click', openCategoryManager);
+  el.querySelector('#open-backup').addEventListener('click', openBackupSheet);
 
   // Security
   el.querySelector('#change-pass').addEventListener('click', async () => {
