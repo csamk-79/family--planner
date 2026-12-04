@@ -5,6 +5,7 @@ import { renderCalendar } from './calendar.js';
 import { renderBirthdays, loadBirthdays, subscribeBirthdays } from './birthdays.js';
 import { loadEvents, subscribeEvents } from './events.js';
 import { reminders, tasks } from './lists.js';
+import { renderShopping, loadShopping, subscribeShopping } from './shopping.js';
 
 export const SECTIONS = {
   home: { render: renderHome },
@@ -12,7 +13,8 @@ export const SECTIONS = {
   birthdays: { render: renderBirthdays },
   reminders: { render: reminders.render },
   todo: { render: tasks.render },
+  shopping: { render: renderShopping },
 };
 
-export const LOADERS = [loadEvents, loadBirthdays, reminders.load, tasks.load];
-export const SUBSCRIBERS = [subscribeEvents, subscribeBirthdays, reminders.subscribe, tasks.subscribe];
+export const LOADERS = [loadEvents, loadBirthdays, reminders.load, tasks.load, loadShopping];
+export const SUBSCRIBERS = [subscribeEvents, subscribeBirthdays, reminders.subscribe, tasks.subscribe, subscribeShopping];
