@@ -5,6 +5,7 @@ import { addDays, addMonths, startOfWeek, parseISO, todayISO, fmtDay, describeRe
 import { itemsBetween, workEntriesBetween, loadEvents, createEvent, saveEdit, deleteOccurrence } from './events.js';
 import { openSheet, choose, itemRow, peopleFor } from './parts.js';
 import { workBodyHTML, wireWork, openWorkEditor } from './work.js';
+import { buildSpans } from './spans.js';
 
 const ui = { view: null, date: todayISO(), member: 'all' };
 let host = null;
@@ -92,14 +93,18 @@ function bodyHTML(range) {
         ${list.length ? rows(list) : '<p class="empty-line">Nothing scheduled.</p>'}</section>`;
     }).join('');
   }
-  // Month grid + the selected day's list underneath
+  // Month grid + the selected day's list underneath.
+  // A daily repeat with an end date (a trip, a break) is drawn as one colored line instead of dots.
   const month = ui.date.slice(0, 7);
+  const spans = buildSpans(shown, range.from, 6, (it) => peopleFor(it).map((p) => p.color));
   const cells = Array.from({ length: 42 }, (_, i) => {
     const d = addDays(range.from, i);
     const list = itemsOn(d);
-    const dots = list.slice(0, 4).map((it) => `<i class="${it.kind === 'birthday' ? 'bd' : ''}" style="${dotStyle(it)}"></i>`).join('') + (list.length > 4 ? '<b>+</b>' : '');
-    return `<button class="cell ${d.slice(0, 7) === month ? '' : 'dim'} ${d === todayISO() ? 'today' : ''} ${d === ui.date ? 'sel' : ''}" data-date="${d}" aria-label="${esc(fmtDay(d))}, ${list.length} items">
-      <span class="n">${Number(d.slice(8))}</span><span class="dots">${dots}</span></button>`;
+    const lanes = spans.rowLanes[Math.floor(i / 7)] || 0;
+    const dots = list.filter((it) => !spans.hidden.has(it)).slice(0, 4).map((it) => `<i class="${it.kind === 'birthday' ? 'bd' : ''}" style="${dotStyle(it)}"></i>`).join('') + (list.length > 4 ? '<b>+</b>' : '');
+    const lines = (spans.byDate.get(d) || []).map((s) => `<i style="position:absolute;left:0;right:0;bottom:${4 + s.lane * 7}px;height:5px;background:${lineBg(s.colors)};border-radius:${s.capL ? 3 : 0}px ${s.capR ? 3 : 0}px ${s.capR ? 3 : 0}px ${s.capL ? 3 : 0}px"></i>`).join('');
+    return `<button class="cell ${d.slice(0, 7) === month ? '' : 'dim'} ${d === todayISO() ? 'today' : ''} ${d === ui.date ? 'sel' : ''}" data-date="${d}" style="position:relative;${lanes ? `padding-bottom:${6 + lanes * 7}px` : ''}" aria-label="${esc(fmtDay(d))}, ${list.length} items">
+      <span class="n">${Number(d.slice(8))}</span><span class="dots">${dots}</span>${lines}</button>`;
   }).join('');
   const list = itemsOn(ui.date);
   return `<section class="card grid-card">
@@ -107,6 +112,14 @@ function bodyHTML(range) {
       <div class="grid">${cells}</div></section>
     <section class="card"><h2 class="day-title">${esc(fmtDay(ui.date))}</h2>
       ${list.length ? rows(list) : '<p class="empty-line">Nothing scheduled.</p>'}</section>`;
+}
+
+// The color of a line: one color, or the colors stacked when it is for several people.
+function lineBg(colors) {
+  if (!colors.length) return '#8b93a7';
+  if (colors.length === 1) return colors[0];
+  const step = 100 / colors.length;
+  return `linear-gradient(180deg,${colors.map((x, i) => `${x} ${i * step}% ${(i + 1) * step}%`).join(',')})`;
 }
 
 function dotStyle(item) {
