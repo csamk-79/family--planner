@@ -7,6 +7,7 @@ import { openSheet, choose, peopleFor } from './parts.js';
 import { linkify, extractLinks } from './links.js';
 import { recurrenceHTML, wireRecurrence, readRecurrence, nextDue } from './recurform.js';
 import { passesFilters } from './events.js';
+import { openAddToCalendar } from './addcal.js';
 
 // Extra styles for these lists.
 const css = document.createElement('link');
@@ -197,6 +198,7 @@ export function makeList(cfg) {
       <p class="label-line">Who is it for? <span class="hint">Pick anyone, or nobody for the whole family.</span></p>
       <div class="toggles" id="x-who">${state.profiles.map((p) => { const on = (v.assignee_ids || []).includes(p.id); return `<button type="button" class="chip-btn toggle ${on ? 'on' : ''}" aria-pressed="${on}" data-id="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`; }).join('')}</div>
       ${recurrenceHTML(item)}
+      ${cfg.addToCalendar ? '<button type="button" class="btn ghost" id="x-cal">📅 Add to calendar</button>' : ''}
       <button class="btn" id="x-save">Save</button>
       ${item ? '<button class="btn danger" id="x-del">Delete</button>' : ''}`);
     const q = (s) => sheet.body.querySelector(s);
@@ -220,6 +222,26 @@ export function makeList(cfg) {
     q('#x-title').addEventListener('input', refreshLinks);
     q('#x-details').addEventListener('input', refreshLinks);
     refreshLinks();
+
+    // Adds this reminder to the calendar as an event (with an optional time).
+    const calBtn = q('#x-cal');
+    if (calBtn) {
+      calBtn.addEventListener('click', () => {
+        const title = q('#x-title').value.trim();
+        const due = q('#x-due').value || null;
+        if (!title) return toast(`Please enter a ${cfg.noun} first.`, 'bad');
+        if (!due) return toast('Choose a due date first, then add it to the calendar.', 'bad');
+        const rec = readRecurrence(sheet.body, due);
+        if (rec.error) return toast(rec.error, 'bad');
+        openAddToCalendar({
+          title,
+          details: q('#x-details').value.trim(),
+          date: due,
+          who: [...q('#x-who').querySelectorAll('.toggle.on')].map((b) => b.dataset.id),
+          repeat: rec.fields,
+        });
+      });
+    }
 
     const finish = async (msg, kind = '') => {
       sheet.close();
