@@ -163,11 +163,13 @@ function openEditor(occ) {
   const sheet = openSheet(occ ? 'Edit event' : 'New event', `
     <label>Name <input id="e-title" maxlength="120" autocomplete="off" value="${esc(v.title)}"></label>
     <label>Date <input id="e-date" type="date" value="${v.date}"></label>
-    <div class="row">
-      <label>Starts <input id="e-start" type="time" value="${v.start ? v.start.slice(0, 5) : ''}"></label>
-      <label>Ends (optional) <input id="e-end" type="time" value="${v.end ? v.end.slice(0, 5) : ''}"></label>
+    <div id="e-times">
+      <div class="row">
+        <label>Starts <input id="e-start" type="time" value="${v.start ? v.start.slice(0, 5) : ''}"></label>
+        <label>Ends (optional) <input id="e-end" type="time" value="${v.end ? v.end.slice(0, 5) : ''}"></label>
+      </div>
+      <p class="hint">Leave the start time empty for an all-day event.</p>
     </div>
-    <p class="hint">Leave the start time empty for an all-day event.</p>
     <label>Details (optional) <textarea id="e-desc" rows="3">${esc(v.description)}</textarea></label>
 
     <p class="label-line">Who is it for? <span class="hint">Pick anyone, or nobody for the whole family.</span></p>
@@ -180,6 +182,8 @@ function openEditor(occ) {
       <div class="row"><label>Every <input id="e-n" type="number" inputmode="numeric" min="1" max="99" value="${ev && ev.recur_interval ? ev.recur_interval : 1}"></label>
         <label>Unit <select id="e-unit">${[['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']].map(([k, t]) => `<option value="${k}" ${unit === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
       <div id="e-wds" class="toggles" hidden>${DOW.map((d, i) => `<button type="button" class="chip-btn toggle ${wds.includes(i) ? 'on' : ''}" aria-pressed="${wds.includes(i)}" data-wd="${i}">${d}</button>`).join('')}</div>
+      <label class="inline-box" id="e-pd-wrap" hidden><input type="checkbox" id="e-pd" ${ev && ev.weekday_times ? 'checked' : ''}> Different times on each day</label>
+      <div id="e-pd-rows" hidden></div>
     </div>
     <div id="e-ends" hidden>
       <label>Ends <select id="e-end-type">${[['never', 'Never'], ['date', 'On a date'], ['count', 'After a number of times']].map(([k, t]) => `<option value="${k}" ${endType === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -191,6 +195,22 @@ function openEditor(occ) {
     ${occ ? '<button class="btn danger" id="e-del">Delete</button>' : ''}`);
 
   const q = (s) => sheet.body.querySelector(s);
+
+  // Different start/end times on each chosen weekday (e.g. soccer Mon/Wed 6-7pm, Sat 9-10am).
+  const pdTimes = {}; // remembers what was typed for each weekday while the screen is open
+  Object.entries((ev && ev.weekday_times) || {}).forEach(([d, t]) => { pdTimes[d] = { start: t.start || '', end: t.end || '' }; });
+  const chosenDays = () => [...q('#e-wds').querySelectorAll('.toggle.on')].map((b) => Number(b.dataset.wd)).sort((a, b) => a - b);
+  const drawPerDay = () => {
+    const box = q('#e-pd-rows');
+    box.querySelectorAll('.pd-row').forEach((r) => { pdTimes[r.dataset.wd] = { start: r.querySelector('.pd-start').value, end: r.querySelector('.pd-end').value }; });
+    box.innerHTML = '<p class="hint">Start and end time for each day (the end is optional).</p>' + chosenDays().map((d) => {
+      const t = pdTimes[d] || { start: q('#e-start').value, end: q('#e-end').value };
+      return `<div class="pd-row" data-wd="${d}" style="display:grid;grid-template-columns:48px 1fr 1fr;gap:8px;align-items:center;margin-top:8px">
+        <strong>${DOW[d]}</strong>
+        <input type="time" class="pd-start" value="${esc(t.start || '')}" aria-label="${DOW[d]} starts" style="margin:0">
+        <input type="time" class="pd-end" value="${esc(t.end || '')}" aria-label="${DOW[d]} ends" style="margin:0"></div>`;
+    }).join('');
+  };
   const sync = () => {
     const p = q('#e-rec').value;
     q('#e-custom').hidden = p !== 'custom';
@@ -198,7 +218,15 @@ function openEditor(occ) {
     q('#e-ends').hidden = p === 'none';
     q('#e-until-wrap').hidden = q('#e-end-type').value !== 'date';
     q('#e-count-wrap').hidden = q('#e-end-type').value !== 'count';
+    const canPerDay = p === 'custom' && q('#e-unit').value === 'week' && chosenDays().length > 0;
+    const perDay = canPerDay && q('#e-pd').checked;
+    q('#e-pd-wrap').hidden = !canPerDay;
+    q('#e-pd-rows').hidden = !perDay;
+    q('#e-times').hidden = perDay;
+    if (perDay) drawPerDay();
   };
+  q('#e-pd').addEventListener('change', sync);
+  q('#e-wds').addEventListener('click', () => sync()); // runs after a weekday chip was switched on or off
   ['#e-rec', '#e-unit', '#e-end-type'].forEach((s) => q(s).addEventListener('change', sync));
   sheet.body.querySelectorAll('.toggle').forEach((b) => b.addEventListener('click', () => {
     const on = b.getAttribute('aria-pressed') !== 'true';
@@ -210,12 +238,8 @@ function openEditor(occ) {
   const collect = () => {
     const title = q('#e-title').value.trim();
     const date = q('#e-date').value;
-    const start = q('#e-start').value || null;
-    const end = q('#e-end').value || null;
     if (!title) return { error: 'Please enter a name for the event.' };
     if (!date) return { error: 'Please choose a date.' };
-    if (end && !start) return { error: 'Add a start time, or clear the end time.' };
-    if (start && end && end <= start) return { error: 'The end time must be after the start time.' };
 
     const p = q('#e-rec').value;
     const freqs = { day: ['day', 1], week: ['week', 1], biweek: ['week', 2], month: ['month', 1], year: ['year', 1] };
@@ -229,6 +253,28 @@ function openEditor(occ) {
         weekdays = picked.length ? picked : null;
       }
     } else if (freqs[p]) [freq, interval] = freqs[p];
+
+    // Times: one set for every day, or (for chosen weekdays) a set for each day.
+    let start = q('#e-start').value || null;
+    let end = q('#e-end').value || null;
+    let weekdayTimes = null;
+    if (freq === 'week' && weekdays && q('#e-pd').checked) {
+      weekdayTimes = {};
+      for (const row of q('#e-pd-rows').querySelectorAll('.pd-row')) {
+        const d = row.dataset.wd;
+        const s = row.querySelector('.pd-start').value || null;
+        const e = row.querySelector('.pd-end').value || null;
+        if (!s) return { error: `Add a start time for ${DOW[Number(d)]}.` };
+        if (e && e <= s) return { error: `The end time must be after the start time on ${DOW[Number(d)]}.` };
+        weekdayTimes[d] = { start: s, end: e };
+      }
+      const first = Math.min(...Object.keys(weekdayTimes).map(Number));
+      start = weekdayTimes[first].start; // the event's own time is its first day's time
+      end = weekdayTimes[first].end;
+    } else {
+      if (end && !start) return { error: 'Add a start time, or clear the end time.' };
+      if (start && end && end <= start) return { error: 'The end time must be after the start time.' };
+    }
 
     let endT = 'never', until = null, count = null;
     if (freq) {
@@ -246,6 +292,7 @@ function openEditor(occ) {
     return {
       fields: {
         title, description: q('#e-desc').value.trim() || null, start_date: date, start_time: start, end_time: end,
+        weekday_times: weekdayTimes,
         assignee_ids: [...q('#e-who').querySelectorAll('.toggle.on')].map((b) => b.dataset.id),
         recur_freq: freq, recur_interval: interval, recur_weekdays: weekdays,
         recur_end_type: endT, recur_until: until, recur_count: count,
@@ -280,6 +327,11 @@ function openEditor(occ) {
             choices: [{ label: 'This event only', value: 'this' }, { label: 'This and future events', value: 'future' }, { label: 'Entire series', value: 'series' }],
           });
           if (!scope) { btn.disabled = false; return; }
+        }
+        // Changing just one day of a per-day event: use the times typed for that weekday.
+        if (scope === 'this' && r.fields.weekday_times) {
+          const t = r.fields.weekday_times[String(parseISO(occ.originalDate).getDay())];
+          if (t) { r.fields.start_time = t.start; r.fields.end_time = t.end || null; }
         }
         await saveEdit(scope, occ, r.fields);
       }
