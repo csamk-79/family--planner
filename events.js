@@ -1,6 +1,6 @@
 // Events: loading, saving, and the "this event / this and future / entire series" rules.
 import { sb, state } from './db.js';
-import { addDays, dayDiff, countBefore, expand } from './recur.js';
+import { addDays, dayDiff, parseISO, countBefore, expand } from './recur.js';
 import { birthdayOccurrences } from './birthdays.js';
 import { holidayOccurrences } from './holidays.js';
 
@@ -36,6 +36,13 @@ export function passesFilters(item, member = 'all') {
   return true;
 }
 
+// A repeating event can have its own times on each weekday (soccer: Mon 6-7pm, Sat 9-10am).
+// weekday_times looks like { "1": { start: "18:00", end: "19:00" }, "6": { start: "09:00", end: "10:00" } }.
+export function dayTimes(ev, dateISO) {
+  const t = ev.weekday_times && ev.weekday_times[String(parseISO(dateISO).getDay())];
+  return t ? { start_time: t.start || null, end_time: t.end || null } : null;
+}
+
 // Every event occurrence between two dates, with repeats worked out.
 function expandAll(from, to) {
   const byEvent = new Map();
@@ -44,7 +51,21 @@ function expandAll(from, to) {
     byEvent.get(x.event_id).push(x);
   }
   const out = [];
-  for (const ev of store.events) out.push(...expand(ev, byEvent.get(ev.id) || [], from, to));
+  for (const ev of store.events) {
+    const exs = byEvent.get(ev.id) || [];
+    const occs = expand(ev, exs, from, to);
+    if (ev.weekday_times) {
+      // Use each weekday's own time, unless that single day was changed by hand.
+      const changed = new Map(exs.map((x) => [x.original_date, x.overrides || {}]));
+      for (const o of occs) {
+        const t = dayTimes(ev, o.originalDate);
+        const ov = changed.get(o.originalDate) || {};
+        if (t && !('start_time' in ov)) o.start_time = t.start_time;
+        if (t && !('end_time' in ov)) o.end_time = t.end_time;
+      }
+    }
+    out.push(...occs);
+  }
   return out;
 }
 
@@ -85,7 +106,7 @@ export function itemsBetween(from, to, member = 'all') {
 }
 
 // ---------- Saving ----------
-const FIELDS = ['title', 'description', 'start_date', 'start_time', 'end_time', 'assignee_ids', 'work_kind',
+const FIELDS = ['title', 'description', 'start_date', 'start_time', 'end_time', 'assignee_ids', 'work_kind', 'weekday_times',
   'recur_freq', 'recur_interval', 'recur_weekdays', 'recur_end_type', 'recur_until', 'recur_count'];
 const pick = (o) => Object.fromEntries(FIELDS.filter((k) => k in o).map((k) => [k, o[k]]));
 const conflict = () => Object.assign(new Error('conflict'), { conflict: true });
@@ -130,11 +151,12 @@ export async function saveEdit(scope, occ, f) {
   if (scope === 'this') {
     // Save only what differs from the series, so the rest keeps following it.
     const o = {};
+    const seriesTimes = dayTimes(ev, occ.originalDate) || { start_time: ev.start_time, end_time: ev.end_time };
     if (f.title !== ev.title) o.title = f.title;
     if ((f.description || null) !== (ev.description || null)) o.description = f.description;
     if (f.start_date !== occ.originalDate) o.start_date = f.start_date;
-    if (hhmm(f.start_time) !== hhmm(ev.start_time)) o.start_time = f.start_time;
-    if (hhmm(f.end_time) !== hhmm(ev.end_time)) o.end_time = f.end_time;
+    if (hhmm(f.start_time) !== hhmm(seriesTimes.start_time)) o.start_time = f.start_time;
+    if (hhmm(f.end_time) !== hhmm(seriesTimes.end_time)) o.end_time = f.end_time;
     if (!same(f.assignee_ids, ev.assignee_ids)) o.assignee_ids = f.assignee_ids;
     const existing = store.exceptions.find((x) => x.event_id === ev.id && x.original_date === occ.originalDate);
     if (!existing && !Object.keys(o).length) return;
