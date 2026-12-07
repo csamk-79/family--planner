@@ -2,7 +2,7 @@
 // Family data is never cached here: it always comes live from the database.
 const CACHE = 'fp-shell-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'main.js', 'db.js', 'ui.js', 'settings.js',
-  'config.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+  'config.js', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
