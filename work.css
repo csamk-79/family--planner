@@ -30,3 +30,6 @@
 .inline-box { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 1rem; color: var(--text); }
 .inline-box input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .ev.work { border-radius: 12px; background: color-mix(in srgb, var(--w-appt) 12%, transparent); padding: 10px 8px; margin: 4px 0; border: 1px solid color-mix(in srgb, var(--w-appt) 45%, transparent); }
+:root { --w-duty: #8e5bd6; }
+.wk-block.duty, .wk-chip.duty { background: var(--w-duty); }
+.wk-dot.duty { background: var(--w-duty); }
