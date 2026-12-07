@@ -7,6 +7,7 @@ import { openSheet, choose, peopleFor } from './parts.js';
 import { linkify, extractLinks } from './links.js';
 import { recurrenceHTML, wireRecurrence, readRecurrence, nextDue } from './recurform.js';
 import { passesFilters, store as eventStore, loadEvents, saveEdit } from './events.js';
+import { emailHTML, wireEmail, readEmail } from './emailopt.js';
 import { openAddToCalendar, openCalendarTime, removeFromCalendar, buildEventUpdate, recurOf } from './addcal.js';
 
 // Extra styles for these lists.
@@ -199,6 +200,7 @@ export function makeList(cfg) {
       <div class="toggles" id="x-who">${state.profiles.map((p) => { const on = (v.assignee_ids || []).includes(p.id); return `<button type="button" class="chip-btn toggle ${on ? 'on' : ''}" aria-pressed="${on}" data-id="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`; }).join('')}</div>
       ${recurrenceHTML(item)}
       ${cfg.addToCalendar ? '<div id="x-calbox" style="margin-top:12px"></div>' : ''}
+      ${cfg.emailReminder ? emailHTML(item) : ''}
       <button class="btn" id="x-save">Save</button>
       ${item ? '<button class="btn danger" id="x-del">Delete</button>' : ''}`);
     const q = (s) => sheet.body.querySelector(s);
@@ -224,6 +226,7 @@ export function makeList(cfg) {
       b.classList.toggle('on', on);
     }));
     wireRecurrence(sheet.body);
+    if (cfg.emailReminder) wireEmail(sheet.body);
 
     // Any web addresses typed above show up here as tappable links.
     const refreshLinks = () => {
@@ -246,6 +249,8 @@ export function makeList(cfg) {
       if (!f.due) return toast('Choose a due date first, then add it to the calendar.', 'bad');
       const rec = readRecurrence(sheet.body, f.due);
       if (rec.error) return toast(rec.error, 'bad');
+            const mail = cfg.emailReminder ? readEmail(sheet.body, due, item) : null;
+      if (mail && mail.error) return toast(mail.error, 'bad');
       openAddToCalendar({
         title: f.title, details: f.details, date: f.due, who: f.who, repeat: rec.fields,
         onAdded: async (id) => {
