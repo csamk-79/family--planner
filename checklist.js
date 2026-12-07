@@ -24,6 +24,7 @@ const conflict = () => Object.assign(new Error('conflict'), { conflict: true });
 // Soonest due first (no date last), then by priority.
 const openSort = (a, b) =>
   (a.due_date || '9999').localeCompare(b.due_date || '9999') ||
+  (a.due_time || '').localeCompare(b.due_time || '') ||
   PRI_ORDER[a.priority] - PRI_ORDER[b.priority] ||
   a.title.localeCompare(b.title);
 
@@ -33,10 +34,11 @@ function dueInfo(item) {
   const diff = dayDiff(today, item.due_date);
   const y = parseISO(item.due_date).getFullYear();
   const when = fmtDay(item.due_date) + (y !== parseISO(today).getFullYear() ? `, ${y}` : '');
-  if (diff < 0) return { text: `Overdue · ${when}`, overdue: true };
-  if (diff === 0) return { text: 'Due today' };
-  if (diff === 1) return { text: 'Due tomorrow' };
-  return { text: `Due ${when}` };
+  const at = item.due_time ? ` · ${fmtTime(item.due_time)}` : '';
+  if (diff < 0) return { text: `Overdue · ${when}${at}`, overdue: true };
+  if (diff === 0) return { text: `Due today${at}` };
+  if (diff === 1) return { text: `Due tomorrow${at}` };
+  return { text: `Due ${when}${at}` };
 }
 
 export function makeList(cfg) {
@@ -80,7 +82,7 @@ export function makeList(cfg) {
         if (item.recur_end_type === 'count') patch.recur_count = next.count;
         await update(item, patch);
         const copy = await sb.from(cfg.table).insert({
-          title: item.title, details: item.details, due_date: item.due_date, priority: item.priority,
+          title: item.title, details: item.details, due_date: item.due_date, due_time: item.due_time, priority: item.priority,
           assignee_ids: item.assignee_ids, completed_at: new Date().toISOString(),
         });
         if (copy.error) throw copy.error;
@@ -196,6 +198,7 @@ export function makeList(cfg) {
         <label>Due date (optional) <input id="x-due" type="date" value="${esc(v.due_date || '')}"></label>
         <label>Priority <select id="x-pri">${['high', 'medium', 'low'].map((k) => `<option value="${k}" ${v.priority === k ? 'selected' : ''}>${PRI_LABEL[k]}</option>`).join('')}</select></label>
       </div>
+      ${cfg.dueTime ? `<label>Due time (optional) <input id="x-time" type="time" value="${esc(v.due_time ? v.due_time.slice(0, 5) : '')}"></label>` : ''}
       <p class="label-line">Who is it for? <span class="hint">Pick anyone, or nobody for the whole family.</span></p>
       <div class="toggles" id="x-who">${state.profiles.map((p) => { const on = (v.assignee_ids || []).includes(p.id); return `<button type="button" class="chip-btn toggle ${on ? 'on' : ''}" aria-pressed="${on}" data-id="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`; }).join('')}</div>
       ${recurrenceHTML(item)}
@@ -292,7 +295,7 @@ export function makeList(cfg) {
     const finish = async (msg, kind = '') => {
       sheet.close();
       try { await load(); } catch (e) { /* offline */ }
-            refreshAll();
+      refreshAll();
       if (msg) toast(msg, kind);
     };
     const failed = async (e) => {
@@ -306,6 +309,8 @@ export function makeList(cfg) {
       if (!title) return toast(`Please enter a ${cfg.noun}.`, 'bad');
       const rec = readRecurrence(sheet.body, due);
       if (rec.error) return toast(rec.error, 'bad');
+      const dueTime = cfg.dueTime ? q('#x-time').value || null : null;
+      if (dueTime && !due) return toast('Choose a due date for that time, or clear the time.', 'bad');
       const mail = cfg.emailReminder ? readEmail(sheet.body, due, item) : null;
       if (mail && mail.error) return toast(mail.error, 'bad');
       if (calEventId && !due) return toast('This reminder is on the calendar, so it needs a due date. Add one, or remove it from the calendar first.', 'bad');
@@ -313,6 +318,7 @@ export function makeList(cfg) {
         title, details: q('#x-details').value.trim() || null, due_date: due, priority: q('#x-pri').value,
         assignee_ids: [...q('#x-who').querySelectorAll('.toggle.on')].map((b) => b.dataset.id),
         ...rec.fields,
+        ...(cfg.dueTime ? { due_time: dueTime } : {}),
         ...(mail ? mail.fields : {}),
         ...(cfg.addToCalendar ? { calendar_event_id: calEventId } : {}),
       };
@@ -367,7 +373,7 @@ export function makeList(cfg) {
     }
   }
 
-    // Opens the editor for the reminder that owns this calendar event (used by the Calendar screen).
+  // Opens the editor for the reminder that owns this calendar event (used by the Calendar screen).
   function editByEvent(eventId) {
     const it = store.items.find((i) => i.calendar_event_id === eventId && !i.completed_at);
     if (!it) return false;
