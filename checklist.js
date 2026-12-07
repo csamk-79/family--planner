@@ -249,8 +249,6 @@ export function makeList(cfg) {
       if (!f.due) return toast('Choose a due date first, then add it to the calendar.', 'bad');
       const rec = readRecurrence(sheet.body, f.due);
       if (rec.error) return toast(rec.error, 'bad');
-            const mail = cfg.emailReminder ? readEmail(sheet.body, due, item) : null;
-      if (mail && mail.error) return toast(mail.error, 'bad');
       openAddToCalendar({
         title: f.title, details: f.details, date: f.due, who: f.who, repeat: rec.fields,
         onAdded: async (id) => {
@@ -294,77 +292,4 @@ export function makeList(cfg) {
     const finish = async (msg, kind = '') => {
       sheet.close();
       try { await load(); } catch (e) { /* offline */ }
-      refreshAll();
-      if (msg) toast(msg, kind);
-    };
-    const failed = async (e) => {
-      if (e.conflict) await finish('Someone changed this at the same time. Showing the latest version.', 'bad');
-      else toast("Couldn't save. Check your connection and try again.", 'bad');
-    };
-
-    q('#x-save').addEventListener('click', async () => {
-      const title = q('#x-title').value.trim();
-      const due = q('#x-due').value || null;
-      if (!title) return toast(`Please enter a ${cfg.noun}.`, 'bad');
-      const rec = readRecurrence(sheet.body, due);
-      if (rec.error) return toast(rec.error, 'bad');
-      if (calEventId && !due) return toast('This reminder is on the calendar, so it needs a due date. Add one, or remove it from the calendar first.', 'bad');
-      const fields = {
-        title, details: q('#x-details').value.trim() || null, due_date: due, priority: q('#x-pri').value,
-        assignee_ids: [...q('#x-who').querySelectorAll('.toggle.on')].map((b) => b.dataset.id),
-        ...rec.fields,
-        ...(cfg.addToCalendar ? { calendar_event_id: calEventId } : {}),
-      };
-      const btn = q('#x-save');
-      btn.disabled = true;
-      try {
-        if (item) await update(item, fields);
-        else {
-          const { error } = await sb.from(cfg.table).insert(fields);
-          if (error) throw error;
-        }
-        // Keep the calendar event in step: update the existing one, never add another.
-        let note = '';
-        const ev = evOf();
-        if (ev && base) {
-          const upd = buildEventUpdate(base, { title, details: fields.details, due, who: fields.assignee_ids, rec: rec.fields }, ev);
-          if (upd) {
-            try { await saveEdit('series', upd.occ, upd.fields); await loadEvents(); }
-            catch (e) { note = ' The calendar event could not be updated.'; }
-          }
-        }
-        await finish('Saved.' + note, note ? 'bad' : '');
-      } catch (e) { await failed(e); } finally { btn.disabled = false; }
-    });
-
-    if (item) {
-      q('#x-del').addEventListener('click', async () => {
-        const linked = evOf();
-        let alsoCalendar = false;
-        if (linked) {
-          const pick = await choose({
-            title: `Delete this ${cfg.noun}?`,
-            message: 'It is on the calendar too.',
-            choices: [{ label: 'Delete both', value: 'both', kind: 'danger' }, { label: `Delete the ${cfg.noun} only`, value: 'one', kind: 'danger' }],
-          });
-          if (!pick) return;
-          alsoCalendar = pick === 'both';
-        } else {
-          const ok = await choose({
-            title: `Delete this ${cfg.noun}?`,
-            message: item.recur_freq ? 'This also stops it from repeating.' : '',
-            choices: [{ label: 'Delete', value: true, kind: 'danger' }],
-          });
-          if (!ok) return;
-        }
-        try {
-          if (alsoCalendar) await removeFromCalendar(linked);
-          await update(item, { deleted_at: new Date().toISOString() });
-          await finish('Deleted.');
-        } catch (e) { await failed(e); }
-      });
-    }
-  }
-
-  return { load, subscribe, render, homeCard };
-}
+      refres
