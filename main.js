@@ -112,7 +112,7 @@ function showProblem(msg) {
 function showLogin() {
   root.innerHTML = `
     <main class="center-card">
-      <img src="icon-192.png" alt="" width="72" height="72" class="logo">
+      <img src="icon.svg" alt="" width="72" height="72" class="logo">
       <h1>Family Planner</h1>
       <p class="hint">Sign in to your family's shared space.</p>
       <form id="login" class="stack">
