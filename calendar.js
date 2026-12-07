@@ -7,6 +7,7 @@ import { openSheet, choose, itemRow, peopleFor } from './parts.js';
 import { workBodyHTML, wireWork, openWorkEditor } from './work.js';
 import { buildSpans } from './spans.js';
 import { renderBirthdays } from './birthdays.js';
+import { reminders } from './lists.js';
 
 const ui = { view: null, date: todayISO(), member: 'all' };
 let host = null;
@@ -136,6 +137,7 @@ function dotStyle(item) {
 
 function openItem(item) {
   if (!item) return;
+  if (item.event && reminders.editByEvent(item.event.id)) return; // a reminder on the calendar opens the reminder screen
   if (item.kind === 'birthday') { ui.view = 'birthdays'; rerender(); return; }
   if (item.kind === 'work') { ui.view = 'work'; ui.date = item.date; rerender(); return; }
   openEditor(item);
@@ -332,30 +334,4 @@ function openEditor(occ) {
           });
           if (!scope) { btn.disabled = false; return; }
         }
-        // Changing just one day of a per-day event: use the times typed for that weekday.
-        if (scope === 'this' && r.fields.weekday_times) {
-          const t = r.fields.weekday_times[String(parseISO(occ.originalDate).getDay())];
-          if (t) { r.fields.start_time = t.start; r.fields.end_time = t.end || null; }
-        }
-        await saveEdit(scope, occ, r.fields);
-      }
-      await finish('Saved.');
-    } catch (e) { await failed(e); } finally { btn.disabled = false; }
-  });
-
-  if (occ) {
-    q('#e-del').addEventListener('click', async () => {
-      let scope = 'series';
-      if (ev.recur_freq) {
-        scope = await choose({
-          title: 'Delete repeating event',
-          choices: [{ label: 'This event only', value: 'this', kind: 'danger' }, { label: 'This and future events', value: 'future', kind: 'danger' }, { label: 'Entire series', value: 'series', kind: 'danger' }],
-        });
-      } else {
-        scope = await choose({ title: 'Delete this event?', choices: [{ label: 'Delete', value: 'series', kind: 'danger' }] });
-      }
-      if (!scope) return;
-      try { await deleteOccurrence(scope, occ); await finish('Deleted.'); } catch (e) { await failed(e); }
-    });
-  }
-}
+        // Chan
