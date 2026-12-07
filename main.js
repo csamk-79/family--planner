@@ -6,6 +6,11 @@ import { SECTIONS, LOADERS, SUBSCRIBERS } from './sections.js';
 
 const root = document.getElementById('app');
 
+// A star for the Events tab (the shared icon set has no star).
+const tabIcon = (id, size) => (id === 'events'
+  ? `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`
+  : icon(id, size));
+
 // Extra styles for Calendar, Birthdays, Home and pop-ups.
 const extraCss = document.createElement('link');
 extraCss.rel = 'stylesheet';
@@ -19,7 +24,7 @@ const TABS = [
   { id: 'todo', label: 'To-do', title: 'To-do' },
   { id: 'shopping', label: 'Shopping', title: 'Shopping' },
   { id: 'notes', label: 'Notes', title: 'Notes' },
-  { id: 'birthdays', label: 'Birthdays', title: 'Birthdays' },
+  { id: 'events', label: 'Events', title: 'Events' },
 ];
 
 // What each unfinished section will contain (shown honestly until it is built).
@@ -152,7 +157,7 @@ function renderShell() {
     </header>
     <main id="view" class="view"></main>
     <nav class="tabs" aria-label="Main">
-      ${TABS.map((t) => `<a class="tab" href="#/${t.id}" data-id="${t.id}">${icon(t.id, 22)}<span>${t.label}</span></a>`).join('')}
+      ${TABS.map((t) => `<a class="tab" href="#/${t.id}" data-id="${t.id}">${tabIcon(t.id, 22)}<span>${t.label}</span></a>`).join('')}
     </nav>`;
   document.getElementById('back').onclick = () => { location.hash = '#/home'; };
 }
