@@ -20,6 +20,7 @@ export const KINDS = {
   appointment: { label: 'Appointment', short: 'Appt' },
   reception: { label: 'Receptioning', short: 'Recep.' },
   blocked: { label: 'Blocked off', short: 'Blocked' },
+  duty: { label: 'Duty', short: 'Duty' },
 };
 
 // Each entry keeps its type color (Appointment, Receptioning, Blocked off) and gets a stripe on its
