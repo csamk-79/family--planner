@@ -1,5 +1,5 @@
-// Events you are interested in: a link, date and time, notes, and an optional
-// "Add to calendar" for the ones you decide to go to.
+// Events you are interested in: a link, date and time, notes, and a "Going" button
+// that puts the ones you decide to go to on the calendar.
 import { sb, state } from './db.js';
 import { esc, toast } from './ui.js';
 import { fmtDay, fmtTime, todayISO } from './recur.js';
@@ -57,6 +57,41 @@ export function buildInterestUpdate(base, cur, ev) {
 
 const linkedEvent = (x) => (x.calendar_event_id ? store.events.find((e) => e.id === x.calendar_event_id) : null);
 
+// "Going": put the event on the calendar (one calendar event, linked), or take it off again.
+async function addToCalendar(x) {
+  const id = newId();
+  const ins = await sb.from('events').insert({
+    id, title: x.title, description: descOf(x), start_date: x.event_date, start_time: x.start_time, end_time: x.end_time, assignee_ids: x.assignee_ids || [],
+  });
+  if (ins.error) throw ins.error;
+  const up = await sb.from('interest_events').update({ calendar_event_id: id }).eq('id', x.id);
+  if (up.error) throw up.error;
+}
+
+async function removeFromCalendar(x) {
+  const ev = linkedEvent(x);
+  if (ev) await deleteOccurrence('series', { event: ev, originalDate: ev.start_date });
+  const { error } = await sb.from('interest_events').update({ calendar_event_id: null }).eq('id', x.id);
+  if (error) throw error;
+}
+
+async function toggleGoing(x) {
+  try {
+    if (linkedEvent(x)) {
+      const ok = await choose({ title: 'Not going after all?', message: 'It will come off the calendar. The event stays saved here.', choices: [{ label: 'Not going', value: 'y', kind: 'danger' }] });
+      if (!ok) return;
+      await removeFromCalendar(x);
+      toast('Taken off the calendar.');
+    } else {
+      if (!x.event_date) return toast('Add a date first, so it knows where to go on the calendar.', 'bad');
+      await addToCalendar(x);
+      toast("You're going! It's on the calendar.");
+    }
+    await Promise.all([loadInterests(), loadEvents()]);
+    rerender();
+  } catch (e) { toast("Couldn't update. Check your connection and try again.", 'bad'); }
+}
+
 function when(x) {
   if (!x.event_date) return 'Date not set';
   let s = fmtDay(x.event_date);
@@ -75,7 +110,8 @@ function cardHTML(x) {
       <span class="note-meta">${esc(when(x))}${x.place ? ' · ' + esc(x.place) : ''}</span>
       ${x.link ? `<span class="note-body">${linkify(x.link)}</span>` : ''}
       ${x.notes ? `<span class="note-body">${linkify(x.notes)}</span>` : ''}
-      <span class="note-meta">${ppl.map((p) => esc(p.emoji)).join(' ')}${ppl.length ? ' · ' : ''}${on ? '📅 On the calendar' : 'Not on the calendar'}</span>
+      ${ppl.length ? `<span class="note-meta">${ppl.map((p) => esc(p.emoji)).join(' ')}</span>` : ''}
+      <button type="button" class="chip-btn ${on ? 'on' : ''}" data-going="${x.id}" aria-pressed="${on}" style="align-self:flex-start;margin-top:6px">${on ? '✓ Going · on the calendar' : 'Going?'}</button>
     </div>
   </div>`;
 }
@@ -87,15 +123,16 @@ export function renderInterests(el) {
   const past = list.filter((x) => x.event_date && x.event_date < today).reverse();
   const shown = tab === 'soon' ? soon : past;
   el.innerHTML = `
-    <p class="hint">Events you might want to go to. Tap + to save one, and add it to the calendar if you decide to go.</p>
+    <p class="hint">Events you might want to go to. Tap + to save one, and tap Going? when you decide to go, so it lands on the calendar.</p>
     <div class="seg two" role="radiogroup" aria-label="Events">
       <button class="seg-btn" role="radio" aria-checked="${tab === 'soon'}" data-tab="soon">Coming up (${soon.length})</button>
       <button class="seg-btn" role="radio" aria-checked="${tab === 'past'}" data-tab="past">Past (${past.length})</button>
     </div>
     ${shown.length ? shown.map(cardHTML).join('') : `<section class="card empty"><h2>${tab === 'soon' ? 'No events saved' : 'Nothing in the past'}</h2><p class="hint">${tab === 'soon' ? 'Tap + to save an event you are interested in.' : 'Events whose date has passed show up here.'}</p></section>`}`;
   el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; rerender(); }));
+  el.querySelectorAll('[data-going]').forEach((b) => b.addEventListener('click', () => toggleGoing(list.find((x) => x.id === b.dataset.going))));
   el.querySelectorAll('.note[data-id]').forEach((c) => {
-    const open = (e) => { if (e.target.closest('a')) return; openInterestEditor(list.find((x) => x.id === c.dataset.id)); };
+    const open = (e) => { if (e.target.closest('a, button')) return; openInterestEditor(list.find((x) => x.id === c.dataset.id)); };
     c.addEventListener('click', open);
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(e); });
   });
@@ -115,8 +152,8 @@ export function openInterestEditor(item) {
     <label>Notes (optional) <textarea id="i-notes" rows="4">${esc(v.notes || '')}</textarea></label>
     <p class="label-line">Who would go? <span class="hint">Optional.</span></p>
     <div class="toggles" id="i-who">${state.profiles.map((p) => `<button type="button" class="chip-btn toggle ${(v.assignee_ids || []).includes(p.id) ? 'on' : ''}" aria-pressed="${(v.assignee_ids || []).includes(p.id)}" data-id="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`).join('')}</div>
-    <button class="btn" id="i-save">Save</button>
-    ${item ? `<button class="btn ghost" id="i-cal"></button><button class="btn danger" id="i-del">Delete</button>` : ''}`);
+    ${item ? '<button class="btn" id="i-save">Save</button><button class="btn ghost" id="i-cal"></button><button class="btn danger" id="i-del">Delete</button>'
+      : '<button class="btn" id="i-go">Save and mark as going</button><button class="btn ghost" id="i-save">Just save it for now</button>'}`);
   const q = (s) => sheet.body.querySelector(s);
   sheet.body.querySelectorAll('.toggle').forEach((b) => b.addEventListener('click', () => {
     const on = b.getAttribute('aria-pressed') !== 'true';
@@ -166,6 +203,22 @@ export function openInterestEditor(item) {
     }
   }
 
+  if (!item) {
+    q('#i-go').addEventListener('click', async () => {
+      const r = read();
+      if (r.error) return toast(r.error, 'bad');
+      if (!r.fields.event_date) return toast('Add a date first, so it knows where to go on the calendar.', 'bad');
+      const btn = q('#i-go');
+      btn.disabled = true;
+      try {
+        const { data, error } = await sb.from('interest_events').insert(r.fields).select().single();
+        if (error) throw error;
+        await addToCalendar(data);
+        await done("Saved. You're going! It's on the calendar.");
+      } catch (e) { await failed(e); } finally { btn.disabled = false; }
+    });
+  }
+
   q('#i-save').addEventListener('click', async () => {
     const r = read();
     if (r.error) return toast(r.error, 'bad');
@@ -176,29 +229,22 @@ export function openInterestEditor(item) {
 
   if (item) {
     const ev = linkedEvent(item);
-    q('#i-cal').textContent = ev ? 'Remove from calendar' : 'Add to calendar';
+    q('#i-cal').textContent = ev ? '✓ Going · tap to remove from calendar' : "I'm going · add to calendar";
     q('#i-cal').addEventListener('click', async () => {
       const r = read();
       if (r.error) return toast(r.error, 'bad');
       const f = r.fields;
       try {
         if (ev) {
-          const ok = await choose({ title: 'Remove from calendar?', message: 'The event stays saved here.', choices: [{ label: 'Remove from calendar', value: 'y', kind: 'danger' }] });
+          const ok = await choose({ title: 'Not going after all?', message: 'It will come off the calendar. The event stays saved here.', choices: [{ label: 'Not going', value: 'y', kind: 'danger' }] });
           if (!ok) return;
-          await deleteOccurrence('series', { event: ev, originalDate: ev.start_date });
-          const { error } = await sb.from('interest_events').update({ calendar_event_id: null }).eq('id', item.id);
-          if (error) throw error;
-          return await done('Removed from the calendar.');
+          await removeFromCalendar(item);
+          return await done('Taken off the calendar.');
         }
         if (!f.event_date) return toast('Add a date first, so it knows where to go on the calendar.', 'bad');
-        const id = newId();
-        const ins = await sb.from('events').insert({
-          id, title: f.title, description: descOf(f), start_date: f.event_date, start_time: f.start_time, end_time: f.end_time, assignee_ids: f.assignee_ids,
-        });
-        if (ins.error) throw ins.error;
-        const up = await sb.from('interest_events').update({ ...f, calendar_event_id: id }).eq('id', item.id);
-        if (up.error) throw up.error;
-        await done('Added to the calendar.');
+        await save(f);
+        await addToCalendar({ ...item, ...f });
+        await done("You're going! It's on the calendar.");
       } catch (e) { await failed(e); }
     });
     q('#i-del').addEventListener('click', async () => {
