@@ -367,5 +367,13 @@ export function makeList(cfg) {
     }
   }
 
-  return { load, subscribe, render, homeCard };
+    // Opens the editor for the reminder that owns this calendar event (used by the Calendar screen).
+  function editByEvent(eventId) {
+    const it = store.items.find((i) => i.calendar_event_id === eventId && !i.completed_at);
+    if (!it) return false;
+    openEditor(it);
+    return true;
+  }
+
+  return { load, subscribe, render, homeCard, editByEvent };
 }
