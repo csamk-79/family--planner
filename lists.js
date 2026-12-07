@@ -7,6 +7,7 @@ export const reminders = makeList({
   noun: 'reminder',
   addToCalendar: true,
   emailReminder: true,
+  dueTime: true,
   openLabel: 'Open',
   homeTitle: 'Reminders',
   emptyOpen: 'Nothing to remember right now.',
