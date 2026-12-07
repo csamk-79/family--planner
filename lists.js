@@ -6,6 +6,7 @@ export const reminders = makeList({
   route: 'reminders',
   noun: 'reminder',
   addToCalendar: true,
+  emailReminder: true,
   openLabel: 'Open',
   homeTitle: 'Reminders',
   emptyOpen: 'Nothing to remember right now.',
