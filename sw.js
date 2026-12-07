@@ -1,6 +1,6 @@
 // Keeps the app's own files available for fast/offline starts.
 // Family data is never cached here: it always comes live from the database.
-const CACHE = 'fp-shell-v1';
+const CACHE = 'fp-shell-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'main.js', 'db.js', 'ui.js', 'settings.js',
   'config.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (e) => {
 
   // Our own files: try the network first (so updates arrive), fall back to the saved copy.
   if (url.origin === location.origin) {
-    e.respondWith(fetch(req).then((res) => {
+    e.e.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => {
       const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res;
     }).catch(() => caches.match(req).then((hit) => hit || caches.match('index.html'))));
   }
