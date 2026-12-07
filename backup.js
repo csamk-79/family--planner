@@ -18,6 +18,7 @@ const TABLES = [
   ['events', 'events'],
   ['event_exceptions', 'changes to single repeats'],
   ['birthdays', 'birthdays'],
+    ['interest_events', 'events you are interested in'],
   ['reminders', 'reminders'],
   ['tasks', 'to-dos'],
   ['notes', 'notes'],
