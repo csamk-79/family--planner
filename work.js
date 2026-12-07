@@ -22,23 +22,15 @@ export const KINDS = {
   blocked: { label: 'Blocked off', short: 'Blocked' },
 };
 
-// Each entry is painted in the color of the person it is for (side by side if it is for several).
-function lum(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
-  if (!m) return 0.3;
-  const n = parseInt(m[1], 16);
-  const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
-}
-function paint(o) {
+// Each entry keeps its type color (Appointment, Receptioning, Blocked off) and gets a stripe on its
+// left edge in the color of the person it is for (stacked if it is for several people).
+function mark(o, w = 5) {
   const found = peopleFor(o).map((p) => p.color);
   const cs = found.length ? found : ['#8b93a7'];
-  const base = cs.length === 1
+  const img = cs.length === 1
     ? `linear-gradient(${cs[0]},${cs[0]})`
-    : `linear-gradient(90deg,${cs.map((c, i) => `${c} ${(i * 100) / cs.length}% ${((i + 1) * 100) / cs.length}%`).join(',')})`;
-  const stripes = o.event.work_kind === 'blocked' ? 'repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 5px,transparent 5px 10px),' : '';
-  const ink = cs.reduce((a, c) => a + lum(c), 0) / cs.length > 0.4 ? '#111' : '#fff';
-  return `background:${stripes}${base};color:${ink}`;
+    : `linear-gradient(180deg,${cs.map((c, i) => `${c} ${(i * 100) / cs.length}% ${((i + 1) * 100) / cs.length}%`).join(',')})`;
+  return `border-style:solid;border-width:0 0 0 ${w}px;border-image:${img} 1`;
 }
 const whoIcons = (o) => peopleFor(o).map((p) => `<span class="mini" style="--c:${esc(p.color)}">${esc(p.emoji)}</span>`).join('');
 
@@ -97,7 +89,7 @@ export function workBodyHTML(range, entries, selected) {
   }).join('');
 
   const chips = days.map((d) => `<div class="wk-ad">${allDay.filter(({ o }) => o.date === d).map(({ o, i }) =>
-    `<button class="wk-chip ${o.event.work_kind}" data-i="${i}" style="${paint(o)}">${esc(KINDS[o.event.work_kind].short)}</button>`).join('')}</div>`).join('');
+    `<button class="wk-chip ${o.event.work_kind}" data-i="${i}" style="${mark(o, 4)}">${esc(KINDS[o.event.work_kind].short)}</button>`).join('')}</div>`).join('');
 
   const hours = Array.from({ length: endH - startH + 1 }, (_, k) =>
     `<span class="wk-hr" style="top:${k * HOUR_H}px">${hourLabel(startH + k)}</span>`).join('');
@@ -109,7 +101,7 @@ export function workBodyHTML(range, entries, selected) {
       const top = ((b.s - startH * 60) / 60) * HOUR_H;
       const h = Math.max(14, ((b.e - b.s) / 60) * HOUR_H - 1);
       const kind = o.event.work_kind;
-      return `<button class="wk-block ${kind}" data-i="${b.i}" style="top:${top}px;height:${h}px;left:${(b.lane / b.lanes) * 100}%;width:${100 / b.lanes}%;${paint(o)}">
+      return `<button class="wk-block ${kind}" data-i="${b.i}" style="top:${top}px;height:${h}px;left:${(b.lane / b.lanes) * 100}%;width:${100 / b.lanes}%;${mark(o)}">
         <span>${esc(KINDS[kind].short)}</span>${h >= 30 ? `<span>${shortTime(o.start_time)}</span>` : ''}</button>`;
     }).join('');
     return `<div class="wk-col ${d === selected ? 'sel' : ''}" data-date="${d}" style="height:${height}px">${blocks}</div>`;
@@ -122,7 +114,7 @@ export function workBodyHTML(range, entries, selected) {
       const kind = o.event.work_kind;
       const time = o.start_time ? `${fmtTime(o.start_time)}${o.end_time ? ' – ' + fmtTime(o.end_time) : ''}` : 'All day';
       const note = o.title !== KINDS[kind].label ? ` · ${esc(o.title)}` : '';
-      return `<button class="wk-row" data-i="${i}"><span class="wk-dot ${kind}" style="${paint(o)}"></span><span class="ev-main"><span class="ev-title">${esc(KINDS[kind].label)}${note}</span><span class="ev-sub">${esc(time)}</span></span><span class="who">${whoIcons(o)}</span></button>`;
+      return `<button class="wk-row" data-i="${i}"><span class="wk-dot ${kind}"></span><span class="ev-main"><span class="ev-title">${esc(KINDS[kind].label)}${note}</span><span class="ev-sub">${esc(time)}</span></span><span class="who">${whoIcons(o)}</span></button>`;
     }).join('')
     : '<p class="empty-line">Nothing on this day.</p>';
 
@@ -275,4 +267,4 @@ export function openWorkEditor(occ, defaults, onSaved) {
       try { await deleteOccurrence(scope, occ); sheet.close(); await refresh(); toast('Deleted.'); } catch (e) { await failed(e); }
     });
   }
-    }
+}
