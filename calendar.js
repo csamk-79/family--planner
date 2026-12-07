@@ -6,6 +6,7 @@ import { itemsBetween, workEntriesBetween, loadEvents, createEvent, saveEdit, de
 import { openSheet, choose, itemRow, peopleFor } from './parts.js';
 import { workBodyHTML, wireWork, openWorkEditor } from './work.js';
 import { buildSpans } from './spans.js';
+import { renderBirthdays } from './birthdays.js';
 
 const ui = { view: null, date: todayISO(), member: 'all' };
 let host = null;
@@ -36,27 +37,29 @@ export function renderCalendar(el) {
   if (!ui.view) ui.view = (state.settings && state.settings.default_calendar_view) || 'month';
   const range = rangeFor();
   const isWork = ui.view === 'work';
-  shown = isWork ? [] : itemsBetween(range.from, range.to, ui.member);
+  const isBday = ui.view === 'birthdays';
+  shown = isWork || isBday ? [] : itemsBetween(range.from, range.to, ui.member);
   workEntries = isWork ? workEntriesBetween(range.from, range.to) : [];
 
   el.innerHTML = `
     <div class="cal-controls">
-      <div class="seg" role="radiogroup" aria-label="Calendar view" style="grid-template-columns:repeat(4,1fr)">
-        ${['day', 'week', 'month', 'work'].map((v) => `<button class="seg-btn" role="radio" aria-checked="${ui.view === v}" data-view="${v}">${cap(v)}</button>`).join('')}
+      <div class="seg" role="radiogroup" aria-label="Calendar view" style="grid-template-columns:1fr 1fr 1.1fr 1fr 1.6fr">
+        ${['day', 'week', 'month', 'work', 'birthdays'].map((v) => `<button class="seg-btn" role="radio" aria-checked="${ui.view === v}" data-view="${v}">${cap(v)}</button>`).join('')}
       </div>
-      <div class="cal-nav">
+      ${isBday ? '' : `<div class="cal-nav">
         <button class="icon-btn sm" data-nav="-1" aria-label="Previous">‹</button>
         <span class="cal-label">${esc(range.label)}</span>
         <button class="icon-btn sm" data-nav="1" aria-label="Next">›</button>
         <button class="chip-btn" data-nav="today">Today</button>
-      </div>
-      ${isWork ? '' : `<div class="filter">
+      </div>`}
+      ${isWork || isBday ? '' : `<div class="filter">
         <button class="chip-btn ${ui.member === 'all' ? 'on' : ''}" data-member="all">Everyone</button>
         ${state.profiles.map((p) => `<button class="chip-btn ${ui.member === p.id ? 'on' : ''}" data-member="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`).join('')}
       </div>`}
     </div>
-    <div class="cal-body">${isWork ? workBodyHTML(range, workEntries, ui.date) : bodyHTML(range)}</div>
-    <button class="fab" id="add-ev" aria-label="Add event">+</button>`;
+    <div class="cal-body">${isBday ? '<div id="bday-box"></div>' : isWork ? workBodyHTML(range, workEntries, ui.date) : bodyHTML(range)}</div>
+    ${isBday ? '' : '<button class="fab" id="add-ev" aria-label="Add event">+</button>'}`;
+  if (isBday) renderBirthdays(el.querySelector('#bday-box'));
 
   el.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { ui.view = b.dataset.view; rerender(); }));
   el.querySelectorAll('[data-member]').forEach((b) => b.addEventListener('click', () => { ui.member = b.dataset.member; rerender(); }));
@@ -73,7 +76,8 @@ export function renderCalendar(el) {
   el.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { ui.date = b.dataset.goto; ui.view = 'day'; rerender(); }));
   el.querySelectorAll('.ev[data-idx]').forEach((b) => b.addEventListener('click', () => openItem(shown[Number(b.dataset.idx)])));
   if (isWork) wireWork(el, workEntries, { onSelect: (d) => { ui.date = d; rerender(); }, onSaved: rerender });
-  el.querySelector('#add-ev').addEventListener('click', () => (isWork ? openWorkEditor(null, { date: ui.date }, rerender) : openEditor(null)));
+  const addBtn = el.querySelector('#add-ev');
+  if (addBtn) addBtn.addEventListener('click', () => (isWork ? openWorkEditor(null, { date: ui.date }, rerender) : openEditor(null)));
 }
 
 const itemsOn = (date) => shown.filter((i) => i.date === date);
@@ -132,7 +136,7 @@ function dotStyle(item) {
 
 function openItem(item) {
   if (!item) return;
-  if (item.kind === 'birthday') { location.hash = '#/birthdays'; return; }
+  if (item.kind === 'birthday') { ui.view = 'birthdays'; rerender(); return; }
   if (item.kind === 'work') { ui.view = 'work'; ui.date = item.date; rerender(); return; }
   openEditor(item);
 }
