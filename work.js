@@ -5,7 +5,7 @@ import { state } from './db.js';
 import { esc, toast } from './ui.js';
 import { fmtTime, fmtDay, DOW, addDays, todayISO } from './recur.js';
 import { createEvent, saveEdit, deleteOccurrence, loadEvents } from './events.js';
-import { openSheet, choose } from './parts.js';
+import { openSheet, choose, peopleFor } from './parts.js';
 import { recurrenceHTML, wireRecurrence, readRecurrence } from './recurform.js';
 
 // Styles for the work view.
@@ -21,6 +21,26 @@ export const KINDS = {
   reception: { label: 'Receptioning', short: 'Recep.' },
   blocked: { label: 'Blocked off', short: 'Blocked' },
 };
+
+// Each entry is painted in the color of the person it is for (side by side if it is for several).
+function lum(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return 0.3;
+  const n = parseInt(m[1], 16);
+  const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+}
+function paint(o) {
+  const found = peopleFor(o).map((p) => p.color);
+  const cs = found.length ? found : ['#8b93a7'];
+  const base = cs.length === 1
+    ? `linear-gradient(${cs[0]},${cs[0]})`
+    : `linear-gradient(90deg,${cs.map((c, i) => `${c} ${(i * 100) / cs.length}% ${((i + 1) * 100) / cs.length}%`).join(',')})`;
+  const stripes = o.event.work_kind === 'blocked' ? 'repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 5px,transparent 5px 10px),' : '';
+  const ink = cs.reduce((a, c) => a + lum(c), 0) / cs.length > 0.4 ? '#111' : '#fff';
+  return `background:${stripes}${base};color:${ink}`;
+}
+const whoIcons = (o) => peopleFor(o).map((p) => `<span class="mini" style="--c:${esc(p.color)}">${esc(p.emoji)}</span>`).join('');
 
 const HOUR_H = 44; // pixels per hour on the grid
 const mins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -77,7 +97,7 @@ export function workBodyHTML(range, entries, selected) {
   }).join('');
 
   const chips = days.map((d) => `<div class="wk-ad">${allDay.filter(({ o }) => o.date === d).map(({ o, i }) =>
-    `<button class="wk-chip ${o.event.work_kind}" data-i="${i}">${esc(KINDS[o.event.work_kind].short)}</button>`).join('')}</div>`).join('');
+    `<button class="wk-chip ${o.event.work_kind}" data-i="${i}" style="${paint(o)}">${esc(KINDS[o.event.work_kind].short)}</button>`).join('')}</div>`).join('');
 
   const hours = Array.from({ length: endH - startH + 1 }, (_, k) =>
     `<span class="wk-hr" style="top:${k * HOUR_H}px">${hourLabel(startH + k)}</span>`).join('');
@@ -89,7 +109,7 @@ export function workBodyHTML(range, entries, selected) {
       const top = ((b.s - startH * 60) / 60) * HOUR_H;
       const h = Math.max(14, ((b.e - b.s) / 60) * HOUR_H - 1);
       const kind = o.event.work_kind;
-      return `<button class="wk-block ${kind}" data-i="${b.i}" style="top:${top}px;height:${h}px;left:${(b.lane / b.lanes) * 100}%;width:${100 / b.lanes}%">
+      return `<button class="wk-block ${kind}" data-i="${b.i}" style="top:${top}px;height:${h}px;left:${(b.lane / b.lanes) * 100}%;width:${100 / b.lanes}%;${paint(o)}">
         <span>${esc(KINDS[kind].short)}</span>${h >= 30 ? `<span>${shortTime(o.start_time)}</span>` : ''}</button>`;
     }).join('');
     return `<div class="wk-col ${d === selected ? 'sel' : ''}" data-date="${d}" style="height:${height}px">${blocks}</div>`;
@@ -102,7 +122,7 @@ export function workBodyHTML(range, entries, selected) {
       const kind = o.event.work_kind;
       const time = o.start_time ? `${fmtTime(o.start_time)}${o.end_time ? ' – ' + fmtTime(o.end_time) : ''}` : 'All day';
       const note = o.title !== KINDS[kind].label ? ` · ${esc(o.title)}` : '';
-      return `<button class="wk-row" data-i="${i}"><span class="wk-dot ${kind}"></span><span class="ev-main"><span class="ev-title">${esc(KINDS[kind].label)}${note}</span><span class="ev-sub">${esc(time)}</span></span></button>`;
+      return `<button class="wk-row" data-i="${i}"><span class="wk-dot ${kind}" style="${paint(o)}"></span><span class="ev-main"><span class="ev-title">${esc(KINDS[kind].label)}${note}</span><span class="ev-sub">${esc(time)}</span></span><span class="who">${whoIcons(o)}</span></button>`;
     }).join('')
     : '<p class="empty-line">Nothing on this day.</p>';
 
@@ -139,10 +159,13 @@ export function openWorkEditor(occ, defaults, onSaved) {
     ? { kind: ev.work_kind, title: occ.title, date: occ.date, start: hhmm(occ.start_time), end: hhmm(occ.end_time), allDay: !occ.start_time }
     : { kind: 'appointment', title: '', date: defaults.date, start: defaults.start || '09:00', end: defaults.end || '10:00', allDay: false };
   let kind = d.kind;
+  const who = occ ? (ev.assignee_ids || []) : (state.me ? [state.me.id] : []);
 
   const sheet = openSheet(occ ? 'Edit work entry' : 'Add to work schedule', `
     <p class="label-line">Type</p>
     <div class="toggles" id="w-kind">${Object.entries(KINDS).map(([k, v]) => `<button type="button" class="chip-btn kindbtn ${k === kind ? 'on' : ''}" aria-pressed="${k === kind}" data-k="${k}">${v.label}</button>`).join('')}</div>
+    <p class="label-line">Who is it for?</p>
+    <div class="toggles" id="w-who">${state.profiles.map((p) => `<button type="button" class="chip-btn toggle ${who.includes(p.id) ? 'on' : ''}" aria-pressed="${who.includes(p.id)}" data-id="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`).join('')}</div>
     <label>Date <input id="w-date" type="date" value="${esc(d.date)}"></label>
     <label id="w-allday-wrap" class="inline-box" hidden><input type="checkbox" id="w-allday" ${d.allDay ? 'checked' : ''}> All day</label>
     <div class="row" id="w-times">
@@ -177,6 +200,8 @@ export function openWorkEditor(occ, defaults, onSaved) {
   const collect = () => {
     const date = q('#w-date').value;
     if (!date) return { error: 'Please choose a date.' };
+    const people = [...q('#w-who').querySelectorAll('.toggle.on')].map((b) => b.dataset.id);
+    if (!people.length) return { error: 'Pick who this work entry is for.' };
     const allDay = kind === 'blocked' && q('#w-allday').checked;
     const start = allDay ? null : q('#w-start').value;
     const end = allDay ? null : q('#w-end').value;
@@ -191,7 +216,7 @@ export function openWorkEditor(occ, defaults, onSaved) {
         title: q('#w-note').value.trim() || KINDS[kind].label,
         description: ev ? ev.description : null,
         start_date: date, start_time: start, end_time: end,
-        assignee_ids: ev ? ev.assignee_ids : [state.me.id], // work entries show in the creator's color
+        assignee_ids: people, // work entries show in the color of the person they are for
         work_kind: kind,
         ...rec.fields,
       },
@@ -250,4 +275,4 @@ export function openWorkEditor(occ, defaults, onSaved) {
       try { await deleteOccurrence(scope, occ); sheet.close(); await refresh(); toast('Deleted.'); } catch (e) { await failed(e); }
     });
   }
-}
+    }
