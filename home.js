@@ -1,10 +1,11 @@
-// Home: today's events (birthdays included), outstanding reminders, to-dos and shopping.
+// Home: today's events (birthdays included), outstanding reminders, to-dos, shopping and notes.
 import { todayISO, parseISO } from './recur.js';
 import { itemsBetween } from './events.js';
 import { itemRow } from './parts.js';
 import { resetCalendar } from './calendar.js';
 import { reminders, tasks } from './lists.js';
 import { homeCard as shoppingCard } from './shopping.js';
+import { homeCard as notesCard } from './notes.js';
 
 export function renderHome(el) {
   const t = todayISO();
@@ -19,10 +20,12 @@ export function renderHome(el) {
     </section>
     <div id="home-reminders"></div>
     <div id="home-tasks"></div>
-    <div id="home-shopping"></div>`;
+    <div id="home-shopping"></div>
+    <div id="home-notes"></div>`;
 
   el.querySelector('#open-cal').addEventListener('click', resetCalendar);
   reminders.homeCard(el.querySelector('#home-reminders'));
   tasks.homeCard(el.querySelector('#home-tasks'));
   shoppingCard(el.querySelector('#home-shopping'));
+  notesCard(el.querySelector('#home-notes'));
 }
