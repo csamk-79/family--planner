@@ -281,3 +281,15 @@ function openEditor(note) {
     });
   }
 }
+// A short list of note titles for the Home screen. Nothing is shown when there are no notes.
+export function homeCard(el) {
+  const notes = [...store.notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.updated_at.localeCompare(a.updated_at));
+  if (!notes.length) { el.innerHTML = ''; return; }
+  const name = (n) => (n.title || (n.body || '').trim().split('\n')[0] || 'Photo note').slice(0, 80);
+  const shown = notes.slice(0, 8);
+  el.innerHTML = `<section class="card">
+    <div class="card-head"><h2>Notes</h2><a class="link" href="#/notes">Open notes</a></div>
+    ${shown.map((n) => `<a class="home-note" href="#/notes">${n.pinned ? '📌 ' : ''}${esc(name(n))}</a>`).join('')}
+    ${notes.length > shown.length ? `<p class="empty-line">+${notes.length - shown.length} more</p>` : ''}
+  </section>`;
+}
