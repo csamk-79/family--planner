@@ -186,4 +186,148 @@ export function renderInterests(el) {
       <button class="seg-btn" role="radio" aria-checked="${tab === 'soon'}" data-tab="soon">Coming up (${soon.length})</button>
       <button class="seg-btn" role="radio" aria-checked="${tab === 'past'}" data-tab="past">Past (${past.length})</button>
     </div>
-    ${shown.length ? shown.map(cardHTML).join('') : `<section class="card empty"><h2>${tab === 'soon' ? 'No events saved' : 'Nothing in the past'}</h2><p cla
+        ${shown.length ? shown.map(cardHTML).join('') : `<section class="card empty"><h2>${tab === 'soon' ? 'No events saved' : 'Nothing in the past'}</h2><p class="hint">${tab === 'soon' ? 'Tap + to save an event you are interested in.' : 'Events whose date has passed show up here.'}</p></section>`}`;
+  el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; rerender(); }));
+  el.querySelectorAll('[data-going]').forEach((b) => b.addEventListener('click', () => toggleGoing(list.find((x) => x.id === b.dataset.going))));
+  el.querySelectorAll('.note[data-id]').forEach((c) => {
+    const open = (e) => { if (e.target.closest('a, button')) return; openInterestEditor(list.find((x) => x.id === c.dataset.id)); };
+    c.addEventListener('click', open);
+    c.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(e); });
+  });
+}
+
+export function openInterestEditor(item) {
+  const v = item || { title: '', link: '', event_date: '', end_date: '', weekdays: null, start_time: null, end_time: null, place: '', notes: '', assignee_ids: [] };
+  const wds = v.weekdays || [];
+  const sheet = openSheet(item ? 'Edit event' : 'New event', `
+    <label>Name <input id="i-title" maxlength="120" autocomplete="off" value="${esc(v.title)}"></label>
+    <label>Link to the event page <input id="i-link" type="url" inputmode="url" autocomplete="off" placeholder="https://…" value="${esc(v.link || '')}"></label>
+    <label>Date <input id="i-date" type="date" value="${v.event_date || ''}"></label>
+    <label>Last day (optional) <input id="i-endd" type="date" value="${v.end_date || ''}"></label>
+    <div id="i-days-wrap" ${v.end_date ? '' : 'hidden'}>
+      <p class="label-line">Only on these days <span class="hint">Optional. Leave them all off and it runs every day between the dates.</span></p>
+      <div class="toggles" id="i-days">${DOW.map((d, i) => `<button type="button" class="chip-btn toggle ${wds.includes(i) ? 'on' : ''}" aria-pressed="${wds.includes(i)}" data-wd="${i}">${d}</button>`).join('')}</div>
+    </div>
+    <div class="row">
+      <label>Starts <input id="i-start" type="time" value="${v.start_time ? v.start_time.slice(0, 5) : ''}"></label>
+      <label>Ends (optional) <input id="i-end" type="time" value="${v.end_time ? v.end_time.slice(0, 5) : ''}"></label>
+    </div>
+    <label>Place (optional) <input id="i-place" maxlength="160" autocomplete="off" value="${esc(v.place || '')}"></label>
+    <label>Notes (optional) <textarea id="i-notes" rows="4">${esc(v.notes || '')}</textarea></label>
+    <p class="label-line">Who would go? <span class="hint">Optional.</span></p>
+    <div class="toggles" id="i-who">${state.profiles.map((p) => `<button type="button" class="chip-btn toggle ${(v.assignee_ids || []).includes(p.id) ? 'on' : ''}" aria-pressed="${(v.assignee_ids || []).includes(p.id)}" data-id="${p.id}" style="--c:${esc(p.color)}"><span class="dot"></span>${esc(p.emoji)} ${esc(p.display_name)}</button>`).join('')}</div>
+    ${item ? '<button class="btn" id="i-save">Save</button><button class="btn ghost" id="i-cal"></button><button class="btn danger" id="i-del">Delete</button>'
+      : '<button class="btn" id="i-go">Save and mark as going</button><button class="btn ghost" id="i-save">Just save it for now</button>'}`);
+  const q = (s) => sheet.body.querySelector(s);
+  sheet.body.querySelectorAll('.toggle').forEach((b) => b.addEventListener('click', () => {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('on', on);
+  }));
+
+  q('#i-endd').addEventListener('input', () => { q('#i-days-wrap').hidden = !q('#i-endd').value; });
+
+  const read = () => {
+    const title = q('#i-title').value.trim();
+    if (!title) return { error: 'Please enter a name.' };
+    const start = q('#i-start').value || null;
+    const end = q('#i-end').value || null;
+    if (end && !start) return { error: 'Add a start time, or clear the end time.' };
+    if (start && end && end <= start) return { error: 'The end time must be after the start time.' };
+    const date = q('#i-date').value || null;
+    const endDate = q('#i-endd').value || null;
+    if (endDate && !date) return { error: 'Add the first date too, or clear the last day.' };
+    if (endDate && date && endDate < date) return { error: 'The last day must be on or after the first date.' };
+    const picked = endDate ? [...q('#i-days').querySelectorAll('.toggle.on')].map((b) => Number(b.dataset.wd)).sort((a, b) => a - b) : [];
+    return { fields: {
+      title, link: q('#i-link').value.trim() || null, event_date: date, end_date: endDate, weekdays: picked.length ? picked : null,
+      start_time: start, end_time: end, place: q('#i-place').value.trim() || null, notes: q('#i-notes').value.trim() || null,
+      assignee_ids: [...q('#i-who').querySelectorAll('.toggle.on')].map((b) => b.dataset.id),
+    } };
+  };
+
+  const done = async (msg, kind = '') => {
+    sheet.close();
+    try { await Promise.all([loadInterests(), loadEvents()]); } catch (e) { /* offline */ }
+    rerender();
+    if (msg) toast(msg, kind);
+  };
+  const failed = async (e) => {
+    if (e.conflict) await done('Someone changed this at the same time. Showing the latest version.', 'bad');
+    else toast("Couldn't save. Check your connection and try again.", 'bad');
+  };
+
+  // Saves the interest; if it is on the calendar, updates that same event (never a second one).
+  async function save(fields) {
+    if (!item) {
+      const { error } = await sb.from('interest_events').insert(fields);
+      if (error) throw error;
+      return;
+    }
+    const { data, error } = await sb.from('interest_events').update(fields).eq('id', item.id).eq('version', item.version).select();
+    if (error) throw error;
+    if (!data.length) throw conflict();
+    const ev = linkedEvent(item);
+    if (ev && fields.event_date) {
+      const upd = buildInterestUpdate(item, { ...item, ...fields }, ev);
+      if (upd) await saveEdit('series', upd.occ, upd.fields);
+    }
+  }
+
+  if (!item) {
+    q('#i-go').addEventListener('click', async () => {
+      const r = read();
+      if (r.error) return toast(r.error, 'bad');
+      if (!r.fields.event_date) return toast('Add a date first, so it knows where to go on the calendar.', 'bad');
+      const pick = await pickGoing(r.fields);
+      const btn = q('#i-go');
+      btn.disabled = true;
+      try {
+        const { data, error } = await sb.from('interest_events').insert(r.fields).select().single();
+        if (error) throw error;
+        await addToCalendar(data, pick);
+        await done("Saved. You're going! It's on the calendar.");
+      } catch (e) { await failed(e); } finally { btn.disabled = false; }
+    });
+  }
+
+  q('#i-save').addEventListener('click', async () => {
+    const r = read();
+    if (r.error) return toast(r.error, 'bad');
+    const btn = q('#i-save');
+    btn.disabled = true;
+    try { await save(r.fields); await done('Saved.'); } catch (e) { await failed(e); } finally { btn.disabled = false; }
+  });
+
+  if (item) {
+    const ev = linkedEvent(item);
+    q('#i-cal').textContent = ev ? '✓ Going · tap to remove from calendar' : "I'm going · add to calendar";
+    q('#i-cal').addEventListener('click', async () => {
+      const r = read();
+      if (r.error) return toast(r.error, 'bad');
+      const f = r.fields;
+      try {
+        if (ev) {
+          const ok = await choose({ title: 'Not going after all?', message: 'It will come off the calendar. The event stays saved here.', choices: [{ label: 'Not going', value: 'y', kind: 'danger' }] });
+          if (!ok) return;
+          await removeFromCalendar(item);
+          return await done('Taken off the calendar.');
+        }
+        if (!f.event_date) return toast('Add a date first, so it knows where to go on the calendar.', 'bad');
+        const pick = await pickGoing(f);
+        await save(f);
+        await addToCalendar({ ...item, ...f }, pick);
+        await done("You're going! It's on the calendar.");
+      } catch (e) { await failed(e); }
+    });
+    q('#i-del').addEventListener('click', async () => {
+      const ok = await choose({ title: 'Delete this event?', choices: [{ label: 'Delete', value: 'y', kind: 'danger' }] });
+      if (!ok) return;
+      try {
+        const { error } = await sb.from('interest_events').update({ deleted_at: new Date().toISOString() }).eq('id', item.id);
+        if (error) throw error;
+        await done('Deleted. (Anything already on the calendar stays there.)');
+      } catch (e) { await failed(e); }
+    });
+  }
+}
