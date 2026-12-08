@@ -21,8 +21,11 @@ export function buildEventUpdate(base, cur, ev) {
   const detailsChanged = (cur.details || null) !== (base.details || null);
   const dueChanged = cur.due !== base.due;
   const whoChanged = !sameIds(cur.who, base.who);
+  const timeChanged = (cur.time || null) !== (base.time || null);
   const recChanged = JSON.stringify(cur.rec) !== JSON.stringify(base.rec);
-  if (!(titleChanged || detailsChanged || dueChanged || whoChanged || recChanged)) return null;
+  if (!(titleChanged || detailsChanged || dueChanged || whoChanged || recChanged || timeChanged)) return null;
+  // A new start time keeps the event's end time only if it is still after the start.
+  const endFor = (s, e) => (s && e && e.slice(0, 5) > s.slice(0, 5) ? e : null);
   return {
     // originalDate = where the reminder was, start_date = where it is now: the event moves by the same amount.
     occ: { event: ev, originalDate: base.due },
@@ -30,8 +33,8 @@ export function buildEventUpdate(base, cur, ev) {
       title: titleChanged ? cur.title : ev.title,
       description: detailsChanged ? (cur.details || null) : ev.description,
       start_date: cur.due,
-      start_time: ev.start_time,
-      end_time: ev.end_time,
+      start_time: timeChanged ? (cur.time || null) : ev.start_time,
+      end_time: timeChanged ? endFor(cur.time, ev.end_time) : ev.end_time,
       assignee_ids: whoChanged ? cur.who : ev.assignee_ids,
       ...(recChanged ? cur.rec : recurOf(ev)),
     },
@@ -63,13 +66,14 @@ function wireTimes(root, p) {
 
 // Adds the reminder to the calendar as a new event, or links it to an event that is already there.
 // onAdded(eventId) is called once the reminder and the event are connected.
-export function openAddToCalendar({ title, details, date, who, repeat, onAdded }) {
+export function openAddToCalendar({ title, details, date, who, repeat, time, onAdded }) {
   const sheet = openSheet('Add to calendar', `
     <p class="hint"><strong>${esc(title)}</strong><br>${esc(fmtDay(date))}${repeat.recur_freq ? ' · repeats the same way' : ''}</p>
     ${timeFields('ac')}
     <button class="btn" id="ac-add">Add to calendar</button>`);
   const q = (s) => sheet.body.querySelector(s);
-  q('#ac-all').checked = true;
+  q('#ac-all').checked = !time; // a reminder with a time goes on the calendar at that time
+  q('#ac-start').value = time ? time.slice(0, 5) : '';
   wireTimes(sheet.body, 'ac');
 
   q('#ac-add').addEventListener('click', async () => {
