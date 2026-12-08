@@ -21,6 +21,7 @@ export const KINDS = {
   reception: { label: 'Receptioning', short: 'Recep.' },
   blocked: { label: 'Blocked off', short: 'Blocked' },
   duty: { label: 'Duty', short: 'Duty' },
+  closed: { label: 'Closed', short: 'Closed' },
 };
 
 // Each entry keeps its type color (Appointment, Receptioning, Blocked off) and gets a stripe on its
@@ -172,9 +173,10 @@ export function openWorkEditor(occ, defaults, onSaved) {
     ${occ ? '<button class="btn danger" id="w-del">Delete</button>' : ''}`);
   const q = (s) => sheet.body.querySelector(s);
 
+  const canAllDay = () => kind === 'blocked' || kind === 'closed';
   const sync = () => {
-    q('#w-allday-wrap').hidden = kind !== 'blocked';
-    q('#w-times').hidden = kind === 'blocked' && q('#w-allday').checked;
+    q('#w-allday-wrap').hidden = !canAllDay();
+    q('#w-times').hidden = canAllDay() && q('#w-allday').checked;
   };
   sheet.body.querySelectorAll('.kindbtn').forEach((b) => b.addEventListener('click', () => {
     kind = b.dataset.k;
@@ -195,7 +197,7 @@ export function openWorkEditor(occ, defaults, onSaved) {
     if (!date) return { error: 'Please choose a date.' };
     const people = [...q('#w-who').querySelectorAll('.toggle.on')].map((b) => b.dataset.id);
     if (!people.length) return { error: 'Pick who this work entry is for.' };
-    const allDay = kind === 'blocked' && q('#w-allday').checked;
+    const allDay = canAllDay() && q('#w-allday').checked;
     const start = allDay ? null : q('#w-start').value;
     const end = allDay ? null : q('#w-end').value;
     if (!allDay) {
