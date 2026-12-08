@@ -33,3 +33,6 @@
 :root { --w-duty: #8e5bd6; }
 .wk-block.duty, .wk-chip.duty { background: var(--w-duty); }
 .wk-dot.duty { background: var(--w-duty); }
+:root { --w-closed: #c9544d; }
+.wk-block.closed, .wk-chip.closed { background: var(--w-closed); }
+.wk-dot.closed { background: var(--w-closed); }
